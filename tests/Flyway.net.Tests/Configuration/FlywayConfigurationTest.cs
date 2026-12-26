@@ -207,6 +207,9 @@ public class FlywayConfigurationTest
     [InlineData("url")]
     [InlineData("placeholders.a")]
     [InlineData("-x")]
+    [InlineData("environments")]
+    [InlineData("environments.dev.url")]
+    [InlineData("connectRetriesInterval")]
     public void AdditionalParameterCannotTakeTheNameOfAProperty(string name)
     {
         // Arrange
@@ -217,6 +220,25 @@ public class FlywayConfigurationTest
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() => configuration.ToToml());
+    }
+
+    [Theory]
+    [InlineData("[flyway]\ncherryPick = [\"1\", \"2\"]")]
+    [InlineData("[flyway.cherryPick]\na = \"1\"")]
+    public void AdditionalParameterReplacesAListOrATableOfTheFile(string toml)
+    {
+        // Arrange
+        var configuration = FlywayConfiguration.Parse(toml);
+        configuration.Settings = new FlywaySettings
+        {
+            AdditionalParameters = new Dictionary<string, string> { ["cherryPick"] = "3" },
+        };
+
+        // Act
+        var saved = configuration.ToToml();
+
+        // Assert
+        Assert.Contains("cherryPick = \"3\"", saved);
     }
 
     [Fact]

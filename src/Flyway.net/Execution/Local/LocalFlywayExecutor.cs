@@ -26,6 +26,13 @@ public sealed class LocalFlywayExecutor : IFlywayExecutor
     /// </summary>
     public string? WorkingDirectory { get; init; }
 
+    /// <summary>
+    /// Added to the environment Flyway inherits from this process. A null value removes the variable, and
+    /// what a request sets takes precedence. Those that choose how Java starts, such as <c>JAVA_ARGS</c>,
+    /// are only read from this process.
+    /// </summary>
+    public IReadOnlyDictionary<string, string?> EnvironmentVariables { get; init; } = new Dictionary<string, string?>();
+
     /// <inheritdoc />
     public async Task<FlywayExecutionResult> ExecuteAsync(FlywayExecutionRequest request, CancellationToken cancellationToken = default)
     {
@@ -46,7 +53,7 @@ public sealed class LocalFlywayExecutor : IFlywayExecutor
             }
         }
 
-        var environment = request.EnvironmentWithPassword();
+        var environment = request.Environment(EnvironmentVariables);
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
         {

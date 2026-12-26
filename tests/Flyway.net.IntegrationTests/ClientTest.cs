@@ -435,6 +435,23 @@ public sealed class ClientTest : IDisposable
         Assert.DoesNotContain(result.Log, entry => entry.Message.Contains(database.Password));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NoIgnorePatternsOverridesTheFile(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
+        _folder.AddFile("lenient.toml", "[flyway]\nignoreMigrationPatterns = [\"*:pending\"]\n");
+        var lenient = settings with { ConfigFiles = [$"{_folder.PathSeenBy(docker)}/lenient.toml"] };
+
+        // Act
+        var result = await client.ValidateAsync(lenient with { IgnoreMigrationPatterns = [] }, Token);
+
+        // Assert
+        Assert.False(result.ValidationSuccessful);
+    }
+
     /// <summary>These two need classes of the user, so a failure has to be about the class, not about the name.</summary>
     [Theory]
     [InlineData(false, "resolvers")]

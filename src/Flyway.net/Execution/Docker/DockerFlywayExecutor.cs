@@ -2,7 +2,7 @@ namespace Flyway.net.Execution.Docker;
 
 /// <summary>
 /// Runs Flyway in a container through the <c>docker</c> command line. Unlike a local run, the container
-/// only receives the environment variables of the request. While it runs, anyone allowed to inspect
+/// only receives the environment variables of the request and of the options. While it runs, anyone allowed to inspect
 /// containers can read them, the password included.
 /// </summary>
 public sealed class DockerFlywayExecutor : IFlywayExecutor
@@ -41,7 +41,7 @@ public sealed class DockerFlywayExecutor : IFlywayExecutor
 
         var container = $"flyway-net-{Guid.NewGuid():N}";
         // A null value only means something for a local run: the container inherits nothing.
-        var environment = request.EnvironmentWithPassword()
+        var environment = request.Environment(_options.EnvironmentVariables)
             .Where(pair => pair.Value is not null)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
 

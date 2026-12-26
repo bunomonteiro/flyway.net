@@ -14,9 +14,6 @@ public static class TestExecutor
     public static IFlywayExecutor Create(
         PostgresFixture postgres, TestFolder folder, bool docker, params (string Name, string Value)[] variables)
     {
-        IFlywayExecutor executor = docker
-            ? new DockerFlywayExecutor(new DockerOptions { Network = postgres.NetworkName, SqlDirectory = folder.FullName })
-            : new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate())) { WorkingDirectory = folder.FullName };
         var environment = docker ? new Dictionary<string, string?>() : FlywayCli.IsolatedEnvironment();
 
         foreach (var (name, value) in variables)
@@ -24,19 +21,17 @@ public static class TestExecutor
             environment[name] = value;
         }
 
-        return new WithEnvironment(executor, environment);
-    }
-
-    // The client sets no environment variables of its own.
-    private sealed class WithEnvironment(IFlywayExecutor executor, Dictionary<string, string?> environment) : IFlywayExecutor
-    {
-        public Task<FlywayExecutionResult> ExecuteAsync(FlywayExecutionRequest request, CancellationToken cancellationToken = default) =>
-            executor.ExecuteAsync(
-                new FlywayExecutionRequest(request.Arguments)
-                {
-                    Password = request.Password,
-                    EnvironmentVariables = environment,
-                },
-                cancellationToken);
+        return docker
+            ? new DockerFlywayExecutor(new DockerOptions
+            {
+                Network = postgres.NetworkName,
+                SqlDirectory = folder.FullName,
+                EnvironmentVariables = environment,
+            })
+            : new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate()))
+            {
+                WorkingDirectory = folder.FullName,
+                EnvironmentVariables = environment,
+            };
     }
 }

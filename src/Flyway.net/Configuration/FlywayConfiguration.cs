@@ -252,10 +252,14 @@ public sealed class FlywayConfiguration
     }
 
     private static bool IsKnownKey(string key) =>
-        !key.Equals(nameof(FlywaySettings.AdditionalParameters), StringComparison.OrdinalIgnoreCase)
-        && typeof(FlywaySettings).GetProperty(
-            key, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase)
-            is not null;
+        key.Equals(EnvironmentsSection, StringComparison.OrdinalIgnoreCase)
+        || HasProperty(typeof(FlywayEnvironment), key)
+        || (!key.Equals(nameof(FlywaySettings.AdditionalParameters), StringComparison.OrdinalIgnoreCase)
+            && HasProperty(typeof(FlywaySettings), key));
+
+    private static bool HasProperty(Type type, string name) => type.GetProperty(
+        name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase)
+        is not null;
 
     private static FlywayEnvironment ReadEnvironment(TomlSection section) => new()
     {

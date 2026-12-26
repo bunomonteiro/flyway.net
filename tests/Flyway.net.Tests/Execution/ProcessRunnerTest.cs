@@ -42,6 +42,34 @@ public class ProcessRunnerTest
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
     }
 
+    [Fact]
+    public async Task CancellationWorksWhenPartOfTheTreeCannotBeEnded()
+    {
+        // Arrange
+        var runner = new ProcessRunner
+        {
+            // What Kill does when a descendant cannot be ended: the others are, and then it throws.
+            Terminate = process =>
+            {
+                process.Kill();
+                throw new AggregateException("Access is denied.");
+            },
+        };
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var run = runner.RunAsync(RunsForAWhile(), cancellation.Token);
+
+        // Act
+        var thrown = Record.Exception(cancellation.Cancel);
+
+        // Assert
+        Assert.Null(thrown);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+    }
+
+    private static ProcessRequest RunsForAWhile() => RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+        ? new ProcessRequest("ping", ["-n", "15", "127.0.0.1"], new Dictionary<string, string?>(), null)
+        : new ProcessRequest("/bin/sleep", ["15"], new Dictionary<string, string?>(), null);
+
     private static bool IsRunning(int processId)
     {
         try

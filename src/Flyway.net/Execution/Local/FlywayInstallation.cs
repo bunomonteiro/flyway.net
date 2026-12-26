@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Flyway.net.Execution.Local;
 
@@ -122,6 +123,43 @@ public sealed class FlywayInstallation
         return string.IsNullOrEmpty(all) ? "LC_CTYPE" : "LC_ALL";
     }
 
+    // As flyway.cmd does: spaces separate, except between double quotes, which are not part of the argument.
+    private static IEnumerable<string> SplitArguments(string text)
+    {
+        var argument = new StringBuilder();
+        var started = false;
+        var quoted = false;
+
+        foreach (var c in text)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+                started = true;
+            }
+            else if (!quoted && c is ' ' or '\t')
+            {
+                if (started)
+                {
+                    yield return argument.ToString();
+                }
+
+                argument.Clear();
+                started = false;
+            }
+            else
+            {
+                argument.Append(c);
+                started = true;
+            }
+        }
+
+        if (started)
+        {
+            yield return argument.ToString();
+        }
+    }
+
     /// <summary>Everything that goes before the Flyway arguments.</summary>
     internal IReadOnlyList<string> JavaArguments()
     {
@@ -148,7 +186,7 @@ public sealed class FlywayInstallation
 
         if (!string.IsNullOrWhiteSpace(extra))
         {
-            arguments.AddRange(extra!.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries));
+            arguments.AddRange(SplitArguments(extra!));
         }
 
         arguments.Add("-cp");

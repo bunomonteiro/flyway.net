@@ -15,6 +15,13 @@ public sealed class DockerOptions
     /// <summary>The <c>docker</c> command, when it is not on the PATH.</summary>
     public string DockerCommand { get; init; } = "docker";
 
+    /// <summary>
+    /// Variables of the container, which inherits none from this machine: those that a configuration file reads
+    /// with <c>${env.NAME}</c>, or <c>FLYWAY_*</c> ones. The <c>docker</c> command receives them too, to pass
+    /// them on by name, so avoid the names it reads itself, such as <c>PATH</c> or <c>DOCKER_HOST</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string?> EnvironmentVariables { get; init; } = new Dictionary<string, string?>();
+
     /// <summary>Network of the container, so that the database can be reached by its name.</summary>
     public string? Network { get; init; }
 

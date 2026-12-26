@@ -12,6 +12,9 @@ public sealed class ProcessRunner : IProcessRunner
     /// <summary>Lets the tests follow the process they started.</summary>
     internal Action<int>? Started { get; set; }
 
+    /// <summary>Lets the tests make ending the process fail.</summary>
+    internal Action<Process> Terminate { get; set; } = KillTree;
+
     /// <inheritdoc />
     public async Task<FlywayExecutionResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken = default)
     {
@@ -102,15 +105,20 @@ public sealed class ProcessRunner : IProcessRunner
         return startInfo;
     }
 
-    private static void Kill(Process process)
+    private static void KillTree(Process process)
+    {
+#if NETSTANDARD2_0
+        process.Kill();
+#else
+        process.Kill(entireProcessTree: true);
+#endif
+    }
+
+    private void Kill(Process process)
     {
         try
         {
-#if NETSTANDARD2_0
-            process.Kill();
-#else
-            process.Kill(entireProcessTree: true);
-#endif
+            Terminate(process);
         }
         catch (InvalidOperationException)
         {
@@ -119,6 +127,10 @@ public sealed class ProcessRunner : IProcessRunner
         catch (Win32Exception)
         {
             // The process is already terminating.
+        }
+        catch (AggregateException)
+        {
+            // Some of its descendants could not be ended. The cancellation goes on without them.
         }
     }
 }

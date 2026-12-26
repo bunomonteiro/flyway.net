@@ -35,6 +35,17 @@ var dockerFlyway = new FlywayClient(new DockerFlywayExecutor(new DockerOptions
 ```
 
 With Docker, `Url` and `Locations` are read inside the container: `localhost` is the container itself.
+The container also inherits no environment variables. Give it those Flyway needs:
+
+```c#
+var options = new DockerOptions
+{
+    SqlDirectory = @"[migrations path]",
+    EnvironmentVariables = new Dictionary<string, string?> { ["DB_PASSWORD"] = password },
+};
+```
+
+A local run inherits those of your process, and `LocalFlywayExecutor.EnvironmentVariables` adds to them.
 
 ### Run
 ```c#
@@ -95,7 +106,8 @@ await flyway.MigrateAsync(new FlywaySettings { ConfigFiles = ["flyway.toml"] });
 
 - What the settings of a command set takes precedence over the file, including `Environment`.
 - Saving keeps the keys and sections the library does not know, but **not comments or formatting**.
-- A password written as is stays in plain text in the file.
+- A password written as is stays in plain text in the file. With Docker, `${env.NAME}` needs the variable in
+  `DockerOptions.EnvironmentVariables`.
 - Relative paths are resolved against Flyway's working directory, not the file's folder. With Docker, paths are
   those of the container, such as `/flyway/sql`.
 - Flyway also reads the `conf/flyway.toml` of its installation, if there is one.

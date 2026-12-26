@@ -95,6 +95,19 @@ public class FlywaySettingsTest
     }
 
     [Fact]
+    public void NoIgnorePatternsAtAllIsSent()
+    {
+        // Arrange
+        var settings = new FlywaySettings { IgnoreMigrationPatterns = [] };
+
+        // Act
+        var arguments = settings.ToArguments();
+
+        // Assert
+        Assert.Equal(["-ignoreMigrationPatterns="], arguments);
+    }
+
+    [Fact]
     public void DebugIsAFlagWithoutAValue()
     {
         // Arrange

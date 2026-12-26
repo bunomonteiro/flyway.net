@@ -135,7 +135,10 @@ public sealed record FlywaySettings
     /// <summary>Whether <c>migrate</c> validates first.</summary>
     public bool? ValidateOnMigrate { get; init; }
 
-    /// <summary>Patterns of <c>type:state</c>, such as <c>*:pending</c>.</summary>
+    /// <summary>
+    /// Patterns of <c>type:state</c>, such as <c>*:pending</c>. An empty list ignores nothing, replacing what
+    /// a configuration file says. The other empty lists are not sent.
+    /// </summary>
     public IReadOnlyList<string>? IgnoreMigrationPatterns { get; init; }
 
     /// <summary>Flyway disables <c>clean</c> unless this is false.</summary>
@@ -267,7 +270,16 @@ public sealed record FlywaySettings
         AddFlag("outOfOrder", OutOfOrder);
         AddFlag("skipExecutingMigrations", SkipExecutingMigrations);
         AddFlag("validateOnMigrate", ValidateOnMigrate);
-        AddList("ignoreMigrationPatterns", IgnoreMigrationPatterns);
+        // Sent even when empty, to replace those of a file, or the *:future that Flyway starts with. Flyway
+        // does not take an empty value for the other lists.
+        if (IgnoreMigrationPatterns is { Count: 0 })
+        {
+            Add("ignoreMigrationPatterns", string.Empty);
+        }
+        else
+        {
+            AddList("ignoreMigrationPatterns", IgnoreMigrationPatterns);
+        }
         AddFlag("cleanDisabled", CleanDisabled);
         Add("baselineVersion", BaselineVersion);
         Add("baselineDescription", BaselineDescription);

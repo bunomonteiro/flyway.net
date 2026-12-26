@@ -123,6 +123,21 @@ public sealed class FlywayInstallationTest : IDisposable
         Assert.Equal("org.flywaydb.commandline.Main", arguments[arguments.Count - 1]);
     }
 
+    [Fact]
+    public void QuotedJavaArgsStayTogether()
+    {
+        // Arrange
+        _environment["JAVA_ARGS"] = "-Dstore=\"C:\\Program Files\\store.jks\" \"-Dname=a b\" -Xmx1g";
+
+        // Act
+        var arguments = Installation().JavaArguments();
+
+        // Assert
+        Assert.Contains("-Dstore=C:\\Program Files\\store.jks", arguments);
+        Assert.Contains("-Dname=a b", arguments);
+        Assert.Contains("-Xmx1g", arguments);
+    }
+
     [Theory]
     [InlineData(null, null, null, "LC_CTYPE")]
     [InlineData("", "", "C", "LC_CTYPE")]

@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Makes the tests a UTF-8 process, so that the code page check cannot rely on the one of its own process. -->
+  <PropertyGroup>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="../../src/Flyway.net/Flyway.net.csproj" />
   </ItemGroup>

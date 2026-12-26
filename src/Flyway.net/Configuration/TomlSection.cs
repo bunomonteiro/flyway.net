@@ -121,7 +121,12 @@ internal sealed class TomlSection
         }
     }
 
-    public void Set(string key, string? value) => Write(key, value, String(key) == value);
+    // A list or a table found there is replaced: AdditionalParameters can name any key.
+    public void Set(string key, string? value) => Write(
+        key,
+        value,
+        !(_table.TryGetValue(key, out var current) && current is TomlTable or TomlArray or TomlTableArray)
+            && String(key) == value);
 
     public void Set(string key, bool? value) => Write(key, value, Flag(key) == value);
 

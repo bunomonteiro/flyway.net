@@ -32,6 +32,28 @@ public sealed class LocalFlywayExecutorTest : IDisposable
         Assert.Equal(_folder.Path, request.WorkingDirectory);
     }
 
+    [Fact]
+    public async Task VariablesOfTheExecutorAreAddedUnlessTheRequestSetsThem()
+    {
+        // Arrange
+        var runner = new RecordingProcessRunner();
+        var executor = new LocalFlywayExecutor(new FlywayInstallation(_folder.Path), runner)
+        {
+            EnvironmentVariables = new Dictionary<string, string?> { ["OWN"] = "executor", ["SHARED"] = "executor" },
+        };
+        var execution = new FlywayExecutionRequest(new[] { "info" })
+        {
+            EnvironmentVariables = new Dictionary<string, string?> { ["SHARED"] = "request" },
+        };
+
+        // Act
+        await executor.ExecuteAsync(execution, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal("executor", runner.Request!.EnvironmentVariables["OWN"]);
+        Assert.Equal("request", runner.Request.EnvironmentVariables["SHARED"]);
+    }
+
     // No Windows ANSI code page, other than UTF-8, holds all of these.
     private const string OutsideTheCodePage = "\u65e5\u03a9\u0e01\ud83d\ude00";
 

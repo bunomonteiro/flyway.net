@@ -32,6 +32,30 @@ public sealed class DockerFlywayExecutorTest : IDisposable
     }
 
     [Fact]
+    public async Task VariablesOfTheOptionsReachTheContainerUnlessTheRequestSetsThem()
+    {
+        // Arrange
+        var options = new DockerOptions
+        {
+            EnvironmentVariables = new Dictionary<string, string?> { ["DB_PASSWORD"] = "secret", ["SHARED"] = "options" },
+        };
+        var execution = new FlywayExecutionRequest(new[] { "info" })
+        {
+            EnvironmentVariables = new Dictionary<string, string?> { ["SHARED"] = "request" },
+        };
+
+        // Act
+        await RunAsync(options, execution);
+
+        // Assert
+        var request = _runner.Request!;
+        Assert.Equal("secret", request.EnvironmentVariables["DB_PASSWORD"]);
+        Assert.Equal("request", request.EnvironmentVariables["SHARED"]);
+        Assert.Contains("DB_PASSWORD", request.Arguments);
+        Assert.DoesNotContain(request.Arguments, argument => argument.Contains("secret"));
+    }
+
+    [Fact]
     public async Task SecretsAreForwardedByNameOnly()
     {
         // Arrange

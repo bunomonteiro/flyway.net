@@ -35,10 +35,18 @@ public sealed class FlywayExecutionRequest
     /// <summary>Added to the environment inherited by Flyway. A null value removes the variable.</summary>
     public IReadOnlyDictionary<string, string?> EnvironmentVariables { get; init; } = new Dictionary<string, string?>();
 
-    /// <summary><see cref="EnvironmentVariables"/> plus the password, in the variable Flyway reads it from.</summary>
-    internal Dictionary<string, string?> EnvironmentWithPassword()
+    /// <summary>
+    /// The variables of the executor, then <see cref="EnvironmentVariables"/> over them, then the password
+    /// in the variable Flyway reads it from.
+    /// </summary>
+    internal Dictionary<string, string?> Environment(IReadOnlyDictionary<string, string?> executorVariables)
     {
-        var environment = EnvironmentVariables.ToDictionary(pair => pair.Key, pair => pair.Value);
+        var environment = executorVariables.ToDictionary(pair => pair.Key, pair => pair.Value);
+
+        foreach (var pair in EnvironmentVariables)
+        {
+            environment[pair.Key] = pair.Value;
+        }
 
         if (Password is not null)
         {
