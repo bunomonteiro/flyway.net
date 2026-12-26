@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- System.Net.Http is not part of netstandard2.0 and is not referenced by default on net48. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' Or '$(TargetFramework)' == 'net48'">
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+
+</Project>

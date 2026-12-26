@@ -1,0 +1,41 @@
+{
+  "allSchemasEmpty" : true,
+  "database" : "probe",
+  "environment" : "default",
+  "exception" : null,
+  "flywayVersion" : "13.15.0",
+  "licenseFailed" : false,
+  "migrations" : [ {
+    "category" : "Versioned",
+    "description" : "create person",
+    "executionTime" : 0,
+    "filepath" : "/flyway/sql/V1__create_person.sql",
+    "installedBy" : "",
+    "installedOnUTC" : "",
+    "rawVersion" : "1",
+    "shouldExecuteExpression" : null,
+    "state" : "Pending",
+    "type" : "SQL",
+    "undoFilepath" : "",
+    "undoable" : "No",
+    "version" : "1"
+  }, {
+    "category" : "Repeatable",
+    "description" : "person ids",
+    "executionTime" : 0,
+    "filepath" : "/flyway/sql/R__person_ids.sql",
+    "installedBy" : "",
+    "installedOnUTC" : "",
+    "rawVersion" : "",
+    "shouldExecuteExpression" : null,
+    "state" : "Pending",
+    "type" : "SQL",
+    "undoFilepath" : "",
+    "undoable" : "",
+    "version" : ""
+  } ],
+  "operation" : "info",
+  "schemaName" : "",
+  "schemaVersion" : null,
+  "timestamp" : "2026-12-26T13:55:21.460169439Z"
+}

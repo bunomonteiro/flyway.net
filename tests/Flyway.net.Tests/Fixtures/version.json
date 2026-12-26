@@ -1,0 +1,51 @@
+{
+  "command" : "version",
+  "edition" : null,
+  "permitExpiry" : null,
+  "pluginVersions" : [ {
+    "isLicensed" : true,
+    "name" : "DB2 for z/OS",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "OceanBase",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "QuestDB",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "TiDB",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "YugabyteDB",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "ClickHouse",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "CUBRID",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "DuckDB",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "Apache Ignite",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "InterSystems IRIS Data Platform",
+    "version" : "10.26.3"
+  }, {
+    "isLicensed" : true,
+    "name" : "Timeplus",
+    "version" : "10.26.3"
+  } ],
+  "version" : "13.15.0"
+}

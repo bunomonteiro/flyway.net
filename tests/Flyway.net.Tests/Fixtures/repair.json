@@ -1,0 +1,14 @@
+{
+  "database" : "probe",
+  "flywayVersion" : "13.15.0",
+  "migrationsAligned" : [ {
+    "description" : "create person",
+    "filepath" : "/flyway/sql/V1__create_person.sql",
+    "version" : "1"
+  } ],
+  "migrationsDeleted" : [ ],
+  "migrationsRemoved" : [ ],
+  "operation" : "repair",
+  "repairActions" : [ "Aligned applied migration checksums" ],
+  "warnings" : [ ]
+}

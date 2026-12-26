@@ -1,0 +1,11 @@
+{
+  "allErrorMessages" : "",
+  "database" : "probe",
+  "errorDetails" : null,
+  "flywayVersion" : "13.15.0",
+  "invalidMigrations" : [ ],
+  "operation" : "validate",
+  "validateCount" : 2,
+  "validationSuccessful" : true,
+  "warnings" : [ ]
+}

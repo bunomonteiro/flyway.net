@@ -1,0 +1,32 @@
+{
+  "database" : "probe",
+  "databaseType" : "PostgreSQL",
+  "environment" : "default",
+  "exception" : null,
+  "flywayVersion" : "13.15.0",
+  "initialSchemaVersion" : null,
+  "licenseFailed" : false,
+  "migrations" : [ {
+    "category" : "Versioned",
+    "description" : "create person",
+    "executionTime" : 7,
+    "filepath" : "/flyway/sql/V1__create_person.sql",
+    "type" : "SQL",
+    "version" : "1"
+  }, {
+    "category" : "Repeatable",
+    "description" : "person ids",
+    "executionTime" : 3,
+    "filepath" : "/flyway/sql/R__person_ids.sql",
+    "type" : "SQL",
+    "version" : ""
+  } ],
+  "migrationsExecuted" : 2,
+  "operation" : "migrate",
+  "schemaName" : "",
+  "success" : true,
+  "targetSchemaVersion" : "1",
+  "timestamp" : "2026-12-26T13:55:24.484556102Z",
+  "totalMigrationTime" : 10,
+  "warnings" : [ ]
+}

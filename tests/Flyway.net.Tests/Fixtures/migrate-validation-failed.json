@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "errorCode" : "VALIDATE_ERROR",
+    "message" : "Validate failed: Migrations have failed validation\nMigration checksum mismatch for migration version 1\n-> Applied to database : 1201944598\n-> Resolved locally    : -1558760121\nEither revert the changes to the migration, or run repair to update the schema history.\nNeed more flexibility with validation rules? Learn more: https://help.red-gate.com/help/flyway-cli13/help_15.aspx?topic=flyway-blog/older-posts/customize-validation-rules-with-ignoremigrationpatterns",
+    "cause" : null
+  }
+}

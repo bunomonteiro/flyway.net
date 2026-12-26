@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "errorCode" : "ERROR",
+    "message" : "Flyway Redgate Edition Required: undo is not supported by OSS Edition\nDownload Redgate Edition for free: https://help.red-gate.com/help/flyway-cli13/help_15.aspx?topic=redgate-edition-download",
+    "cause" : null
+  }
+}

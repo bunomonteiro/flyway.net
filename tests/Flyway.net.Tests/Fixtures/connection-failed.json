@@ -1,0 +1,18 @@
+{
+  "error" : {
+    "errorCode" : "DB_CONNECTION",
+    "subErrorCode" : "CONNECTION_FAILURE",
+    "sqlState" : "08001",
+    "sqlErrorCode" : 0,
+    "message" : "Unable to obtain connection from database (jdbc:postgresql:********) for user 'postgres': Connection to localhost:1 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.\n----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\nSQL State  : 08001\nError Code : 0\nMessage    : Connection to localhost:1 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.\n",
+    "cause" : {
+      "message" : "Connection to localhost:1 refused. Check that the hostname and port are correct and that the postmaster is accepting TCP/IP connections.",
+      "stackTrace" : "...",
+      "cause" : {
+        "message" : "Connection refused (connect failed)",
+        "stackTrace" : "...",
+        "cause" : null
+      }
+    }
+  }
+}
