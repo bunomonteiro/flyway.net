@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Flyway.net/Flyway.net.csproj" />
+  </ItemGroup>
+
+</Project>
