@@ -4,80 +4,52 @@ A [Flyway] wrapper for .NET
 ### Maintained by
 [Bruno Monteiro][b'uno], also known as [b'uno].
 
-## How to use
-First, download [Flyway commandline] tool
+## How to use (2.0, in development)
+Works with Flyway 13.15.0, either installed on the machine or through the
+[redgate/flyway](https://hub.docker.com/r/redgate/flyway) image. Targets .NET Standard 2.0 and .NET 10.
 
-**Note:** [Flyway commandline] is required.
+The 1.x API no longer exists, and the 2.0 package is not published yet.
 
-#### Install Nuget Package
-    Install-Package Flyway.net
-
-### Create an Instance
-All you have to do is pass the Flyway's path in the constructor.
+### Create a client
 ```c#
-var flyway = new Flyway(@"[flyway path]");
+// A Flyway command line extracted on this machine
+var flyway = new FlywayClient(new LocalFlywayExecutor(new FlywayInstallation(@"[flyway path]")));
+
+// or the Docker image
+var dockerFlyway = new FlywayClient(new DockerFlywayExecutor(new DockerOptions
+{
+    Network = "my-network",
+    SqlDirectory = @"[migrations path]", // mounted on /flyway/sql
+}));
 ```
 
-### Configure
-You can configure in a few ways
+With Docker, `Url` and `Locations` are read inside the container: `localhost` is the container itself.
 
-#### Load Configurations
-By default, **Load()** will load a file from filesystem
+### Run
 ```c#
-var config = new FlywayConfiguration(configurationFilePath: "[flyway path]\conf\flyway.conf").Load();
-config.FlywayPath = @"[flyway path]"; // is required
-var flyway = new Flyway(config);
+var settings = new FlywaySettings
+{
+    Url = "jdbc:postgresql://localhost:5432/my_database",
+    User = "me",
+    Password = password,
+    Locations = ["filesystem:sql"],
+};
+
+var info = await flyway.InfoAsync(settings);
+var migrate = await flyway.MigrateAsync(settings);
+var validate = await flyway.ValidateAsync(settings); // check validate.ValidationSuccessful
+
+// Change what differs for one command
+await flyway.CleanAsync(settings with { CleanDisabled = false });
 ```
 
-#### In Memory Configurations
-```c#
-var config = new FlywayConfiguration();
-configuration.FlywayPath = @"[flyway path]";  // is required
-configuration.Url.Value = "jdbc:sqlserver://localhost;databaseName=master";
-configuration.User.Value = "sa";
-configuration.Password.Value = "Password";
-var flyway = new Flyway(config);
-```
+Also available: `RepairAsync`, `BaselineAsync`, `TestConnectionAsync`, `VersionAsync` and `ListEnginesAsync`.
+What is left null in `FlywaySettings` is not sent, so Flyway's configuration files apply. Parameters without
+a property go in `AdditionalParameters`.
 
-#### Save Configurations
-You do not need to save the configurations, but you have that possibility.
-By default, **Save()** will write a file to the filesystem
-
-```c#
-var config = new FlywayConfiguration("[flyway path]\conf\flyway.conf");
-config.BaselineDescription.Value = "Some baseline description";
-config.Save();
-```
-
-#### Customizing Loading and Saving
-You can implement your own configuration saver and loader
-```c#
-Action<string, string> saver = (arg, config) => { /* ... */ };
-Func<string, string[]> loader = arg => new string[] { /* ... */ };
-var config = new FlywayConfiguration(saver, loader);
-// config.Load();
-// config.Save();
-```
-
-### Execute
-```c#
-var cleanOutput = flyway.Clean();
-var infoOutput = flyway.Info();
-var baselineOutput = flyway.Baseline();
-var migrateOutput = flyway.Migrate();
-var undoOutput = flyway.Undo();
-var repairOutput = flyway.Repair();
-var validateOutput = flyway.Validate();
-
-// Overriding the config
-var cleanOutput = flyway.Clean(anotherConfig);
-var infoOutput = flyway.Info(anotherConfig);
-var baselineOutput = flyway.Baseline(anotherConfig);
-var migrateOutput = flyway.Migrate(anotherConfig);
-var undoOutput = flyway.Undo(anotherConfig);
-var repairOutput = flyway.Repair(anotherConfig);
-var validateOutput = flyway.Validate(anotherConfig);
-```
+### Errors
+A command that fails throws `FlywayException`, with `ErrorCode`, `SqlState`, `ExitCode` and, for a failed
+migration, `PartialResult`.
 
 ## Inside a container (2.0, in development)
 When your .NET application already runs in a container, it does not need Docker to run Flyway: copy

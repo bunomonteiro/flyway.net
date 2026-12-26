@@ -78,7 +78,7 @@ internal static class FlywayOutputParser
             partial);
     }
 
-    // testConnection is the only command whose result does not name its operation.
+    // How each document says which command wrote it.
     private static bool IsResultOf<T>(JsonElement root)
     {
         if (typeof(T) == typeof(TestConnectionResult))
@@ -86,10 +86,13 @@ internal static class FlywayOutputParser
             return root.TryGetProperty("successfulConnections", out _);
         }
 
-        var operation = typeof(T).Name.Replace("Result", string.Empty);
+        var (property, name) =
+            typeof(T) == typeof(VersionResult) ? ("command", "version")
+            : typeof(T) == typeof(ListEnginesResult) ? ("command", "list-engines")
+            : ("operation", typeof(T).Name.Replace("Result", string.Empty));
 
-        return root.TryGetProperty("operation", out var value)
-            && string.Equals(value.GetString(), operation, StringComparison.OrdinalIgnoreCase);
+        return root.TryGetProperty(property, out var value)
+            && string.Equals(value.GetString(), name, StringComparison.OrdinalIgnoreCase);
     }
 
     private static FlywayException Unexpected(
