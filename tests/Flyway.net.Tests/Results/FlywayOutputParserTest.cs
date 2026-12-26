@@ -62,6 +62,53 @@ public class FlywayOutputParserTest
     }
 
     [Fact]
+    public void PasswordIsMaskedInThePartialResult()
+    {
+        // Arrange
+        const string output = """
+            {"operation":"migrate","success":false,"migrationsExecuted":1,"warnings":["used s3cret"],
+             "migrations":[{"description":"set s3cret","executionTime":1}],
+             "error":{"errorCode":"ERROR","message":"s3cret failed","path":"C:\\s3cret.sql"}}
+            """;
+
+        // Act
+        var exception = Assert.Throws<FlywayException>(
+            () => FlywayOutputParser.Parse<MigrateResult>(new FlywayExecutionResult(1, output, string.Empty), "s3cret"));
+
+        // Assert
+        var partial = Assert.IsType<MigrateResult>(exception.PartialResult);
+        Assert.Equal("used ********", Assert.Single(partial.Warnings));
+        Assert.Equal("set ********", Assert.Single(partial.Migrations).Description);
+        Assert.Equal(1, partial.MigrationsExecuted);
+        Assert.DoesNotContain("s3cret", exception.Error!.Path);
+    }
+
+    [Theory]
+    [InlineData("rat")]
+    [InlineData("ERROR")]
+    [InlineData("VERSIONED")]
+    [InlineData("42601")]
+    [InlineData("2026")]
+    public void PasswordFoundInWhatIsReadByCodeDoesNotSpoilTheAnswer(string password)
+    {
+        // Arrange
+        const string output = """
+            {"operation":"migrate","success":false,"migrationsExecuted":0,
+             "error":{"errorCode":"FAILED_VERSIONED_MIGRATION_ERROR","sqlState":"42601","message":"failed"},
+             "installedOnUTC":"2026-01-01T00:00:00Z"}
+            """;
+
+        // Act
+        var exception = Assert.Throws<FlywayException>(
+            () => FlywayOutputParser.Parse<MigrateResult>(new FlywayExecutionResult(1, output, string.Empty), password));
+
+        // Assert
+        Assert.Equal("FAILED_VERSIONED_MIGRATION_ERROR", exception.ErrorCode);
+        Assert.Equal("42601", exception.SqlState);
+        Assert.IsType<MigrateResult>(exception.PartialResult);
+    }
+
+    [Fact]
     public void InfoWithAppliedMigrations()
     {
         // Act

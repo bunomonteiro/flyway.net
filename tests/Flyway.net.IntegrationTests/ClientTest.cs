@@ -1,3 +1,4 @@
+using Flyway.net.Configuration;
 using Flyway.net.Execution;
 using Flyway.net.IntegrationTests.Infrastructure;
 using Flyway.net.Results;
@@ -452,28 +453,39 @@ public sealed class ClientTest : IDisposable
         Assert.False(result.ValidationSuccessful);
     }
 
-    /// <summary>These two need classes of the user, so a failure has to be about the class, not about the name.</summary>
+    /// <summary>These two need classes of the user: naming a missing one shows that Flyway tries to load it.</summary>
     [Theory]
-    [InlineData(false, "resolvers")]
-    [InlineData(false, "callbacks")]
-    [InlineData(true, "resolvers")]
-    [InlineData(true, "callbacks")]
-    public async Task FlywayKnowsTheSettingsThatNeedClasses(bool docker, string setting)
+    [InlineData(false, "resolvers", false)]
+    [InlineData(false, "callbacks", false)]
+    [InlineData(true, "resolvers", false)]
+    [InlineData(true, "callbacks", false)]
+    [InlineData(false, "resolvers", true)]
+    [InlineData(false, "callbacks", true)]
+    [InlineData(true, "resolvers", true)]
+    [InlineData(true, "callbacks", true)]
+    public async Task FlywayLoadsTheClassesThatAreNamed(bool docker, string setting, bool inTheFile)
     {
         // Arrange
         var (client, settings, _) = await ArrangeAsync(docker);
-        settings = setting == "resolvers"
-            ? settings with { Resolvers = ["com.example.Resolver"] }
-            : settings with { Callbacks = ["com.example.Callback"] };
+        var classes = setting == "resolvers"
+            ? new FlywaySettings { Resolvers = ["com.example.Missing"] }
+            : new FlywaySettings { Callbacks = ["com.example.Missing"] };
+
+        if (inTheFile)
+        {
+            new FlywayConfiguration { Settings = classes }.Save(Path.Combine(_folder.FullName, "classes.toml"));
+            settings = settings with { ConfigFiles = [$"{_folder.PathSeenBy(docker)}/classes.toml"] };
+        }
+        else
+        {
+            settings = settings with { Resolvers = classes.Resolvers, Callbacks = classes.Callbacks };
+        }
 
         // Act
-        var exception = await Record.ExceptionAsync(() => client.InfoAsync(settings, Token));
+        var exception = await Fails(client.InfoAsync(settings, Token));
 
         // Assert
-        if (exception is not null)
-        {
-            Assert.DoesNotContain("Unknown", Assert.IsType<FlywayException>(exception).Message);
-        }
+        Assert.Contains("com.example.Missing", exception.Message);
     }
 
     private static Task<FlywayException> Fails(Task command) => Assert.ThrowsAsync<FlywayException>(() => command);

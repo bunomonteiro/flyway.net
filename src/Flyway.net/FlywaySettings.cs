@@ -216,6 +216,12 @@ public sealed record FlywaySettings
         {
             foreach (var pair in values ?? new Dictionary<string, string>())
             {
+                // Flyway splits the argument at the first one, so the rest of the name would become the value.
+                if (pair.Key.IndexOf('=') >= 0)
+                {
+                    throw new ArgumentException($"A name of '{name}' has '=', which the command line cannot carry.");
+                }
+
                 Add($"{name}.{pair.Key}", pair.Value);
             }
         }
@@ -232,7 +238,8 @@ public sealed record FlywaySettings
         AddList("locations", Locations);
         AddFlag("failOnMissingLocations", FailOnMissingLocations);
         AddList("jarDirs", JarDirs);
-        AddList("resolvers", Resolvers);
+        // "resolvers" means something else: the property resolvers of an environment.
+        AddList("migrationResolvers", Resolvers);
         AddFlag("skipDefaultResolvers", SkipDefaultResolvers);
         AddList("callbacks", Callbacks);
         AddList("callbackLocations", CallbackLocations);

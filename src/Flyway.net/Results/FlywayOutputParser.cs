@@ -7,7 +7,7 @@ namespace Flyway.net.Results;
 /// <summary>Turns what a run with <c>-outputType=json</c> and <c>-outputLogsInJson=true</c> wrote into a result or a <see cref="FlywayException"/>.</summary>
 internal static class FlywayOutputParser
 {
-    private const string Mask = "********";
+    private const string Masked = "********";
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
 
@@ -64,11 +64,13 @@ internal static class FlywayOutputParser
         FlywayExecutionResult execution, string? password, JsonElement root, JsonElement element)
         where T : FlywayResult
     {
-        var error = element.Deserialize<FlywayError>(Options)!;
-        error = error with { Message = Redact(error.Message, password) };
+        // What is read from the answer goes into the exception, so the password is masked in its texts.
+        using var masked = string.IsNullOrEmpty(password) ? null : Mask(root, password!);
+        var answer = masked?.RootElement ?? root;
+        var error = (masked is null ? element : answer.GetProperty("error")).Deserialize<FlywayError>(Options)!;
 
         // Only a command that got to run reports what it did along with the error.
-        var partial = IsResultOf<T>(root) ? root.Deserialize<T>(Options) : null;
+        var partial = IsResultOf<T>(root) ? answer.Deserialize<T>(Options) : null;
 
         var log = ReadLog(execution.StandardError, password);
 
@@ -82,6 +84,68 @@ internal static class FlywayOutputParser
         {
             Log = log,
         };
+    }
+
+    private static JsonDocument Mask(JsonElement element, string password)
+    {
+        using var stream = new MemoryStream();
+
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            Copy(element, writer, password);
+        }
+
+        return JsonDocument.Parse(stream.ToArray());
+    }
+
+    // Read by code, ours or the caller's, and never text of the user: masking them would spoil them.
+    private static readonly HashSet<string> Codes =
+        new(StringComparer.OrdinalIgnoreCase) { "operation", "errorCode", "subErrorCode", "sqlState", "installedOnUTC" };
+
+    // Only texts are changed, so that a password such as "1" does not spoil the numbers.
+    private static void Copy(JsonElement element, Utf8JsonWriter writer, string password)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+
+                foreach (var property in element.EnumerateObject())
+                {
+                    writer.WritePropertyName(property.Name);
+
+                    if (Codes.Contains(property.Name))
+                    {
+                        property.Value.WriteTo(writer);
+                    }
+                    else
+                    {
+                        Copy(property.Value, writer, password);
+                    }
+                }
+
+                writer.WriteEndObject();
+                break;
+
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+
+                foreach (var item in element.EnumerateArray())
+                {
+                    Copy(item, writer, password);
+                }
+
+                writer.WriteEndArray();
+                break;
+
+            case JsonValueKind.String:
+                writer.WriteStringValue(element.GetString()!.Replace(password, Masked));
+                break;
+
+            default:
+                element.WriteTo(writer);
+                break;
+        }
     }
 
     // One JSON object per line. Anything else there, such as a message of Java, stays in StandardError only.
@@ -160,6 +224,6 @@ internal static class FlywayOutputParser
         var quoted = JsonSerializer.Serialize(password, AsFlywayEscapes);
         var encoded = quoted.Substring(1, quoted.Length - 2);
 
-        return text.Replace(password!, Mask).Replace(encoded, Mask);
+        return text.Replace(password!, Masked).Replace(encoded, Masked);
     }
 }

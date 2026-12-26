@@ -52,6 +52,10 @@ internal sealed class TomlSection
 
     public void Remove(string key) => _table.Remove(key);
 
+    public bool IsList(string key) => _table.TryGetValue(key, out var value) && value is TomlArray;
+
+    public bool IsSection(string key) => _table.TryGetValue(key, out var value) && value is TomlTable or TomlTableArray;
+
     public string? String(string key) => _table.TryGetValue(key, out var value) ? Scalar(value, key) : null;
 
     public bool? Flag(string key)
@@ -121,12 +125,8 @@ internal sealed class TomlSection
         }
     }
 
-    // A list or a table found there is replaced: AdditionalParameters can name any key.
-    public void Set(string key, string? value) => Write(
-        key,
-        value,
-        !(_table.TryGetValue(key, out var current) && current is TomlTable or TomlArray or TomlTableArray)
-            && String(key) == value);
+    // A list found there is replaced: AdditionalParameters can name any key.
+    public void Set(string key, string? value) => Write(key, value, !IsList(key) && String(key) == value);
 
     public void Set(string key, bool? value) => Write(key, value, Flag(key) == value);
 

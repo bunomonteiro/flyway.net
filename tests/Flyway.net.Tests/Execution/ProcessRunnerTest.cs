@@ -66,6 +66,57 @@ public class ProcessRunnerTest
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
     }
 
+    /// <summary>Flyway asks for the password on the console when it has none.</summary>
+    [Fact]
+    public async Task ProcessThatReadsItsInputFindsItEnded()
+    {
+        // Arrange
+        var request = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            ? new ProcessRequest("cmd", ["/c", "set /p answer="], new Dictionary<string, string?>(), null)
+            : new ProcessRequest("/bin/sh", ["-c", "read answer"], new Dictionary<string, string?>(), null);
+
+        // An input that stays open and never says anything, as in an application run from a terminal.
+        using var input = OpenInput.Replace();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(10));
+
+        // Act
+        var result = await new ProcessRunner().RunAsync(request, cancellation.Token);
+
+        // Assert
+        Assert.NotEqual(-1, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task CancellationReturnsWhenTheProcessCannotBeEnded()
+    {
+        // Arrange
+        var processId = 0;
+        var runner = new ProcessRunner
+        {
+            Started = id => processId = id,
+            Terminate = _ => throw new AggregateException("Access is denied."),
+        };
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var run = runner.RunAsync(RunsForAWhile(), cancellation.Token);
+
+        try
+        {
+            // Act
+            cancellation.Cancel();
+            var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(10), Token));
+
+            // Assert
+            Assert.True(finished == run, "The cancellation waited for the process.");
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        }
+        finally
+        {
+            using var process = Process.GetProcessById(processId);
+            process.Kill();
+        }
+    }
+
     private static ProcessRequest RunsForAWhile() => RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
         ? new ProcessRequest("ping", ["-n", "15", "127.0.0.1"], new Dictionary<string, string?>(), null)
         : new ProcessRequest("/bin/sleep", ["15"], new Dictionary<string, string?>(), null);

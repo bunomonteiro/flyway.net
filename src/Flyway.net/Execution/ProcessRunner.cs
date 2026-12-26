@@ -9,6 +9,9 @@ public sealed class ProcessRunner : IProcessRunner
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+    // How long a cancelled run waits for a process that could not be ended.
+    private static readonly TimeSpan KillGrace = TimeSpan.FromSeconds(5);
+
     /// <summary>Lets the tests follow the process they started.</summary>
     internal Action<int>? Started { get; set; }
 
@@ -40,19 +43,28 @@ public sealed class ProcessRunner : IProcessRunner
 
         Started?.Invoke(process.Id);
 
+        // Nothing is ever written. Flyway would otherwise wait on the console for a password it was not given.
+        process.StandardInput.BaseStream.Dispose();
+
         // Both pipes are drained while the process runs, so that neither can fill up and block it.
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
 
         var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        var abandoned = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
         using (cancellationToken.Register(() =>
         {
-            Kill(process);
+            if (!Kill(process))
+            {
+                _ = Task.Delay(KillGrace).ContinueWith(_ => abandoned.TrySetResult(true), TaskScheduler.Default);
+            }
+
             cancelled.TrySetResult(true);
         }))
         {
-            await exited.Task.ConfigureAwait(false);
+            await Task.WhenAny(exited.Task, abandoned.Task).ConfigureAwait(false);
 
             // A child of the process can hold the pipes after it ends, so waiting for them can be cancelled too.
             await Task.WhenAny(Task.WhenAll(output, error), cancelled.Task).ConfigureAwait(false);
@@ -75,6 +87,7 @@ public sealed class ProcessRunner : IProcessRunner
             WorkingDirectory = request.WorkingDirectory ?? string.Empty,
             UseShellExecute = false,
             CreateNoWindow = true,
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Utf8,
@@ -114,7 +127,8 @@ public sealed class ProcessRunner : IProcessRunner
 #endif
     }
 
-    private void Kill(Process process)
+    /// <returns>Whether the process and its descendants were told to end, or had already.</returns>
+    private bool Kill(Process process)
     {
         try
         {
@@ -126,11 +140,15 @@ public sealed class ProcessRunner : IProcessRunner
         }
         catch (Win32Exception)
         {
-            // The process is already terminating.
+            // The process is already terminating, or may not be ended.
+            return false;
         }
         catch (AggregateException)
         {
-            // Some of its descendants could not be ended. The cancellation goes on without them.
+            // The process or some of its descendants could not be ended.
+            return false;
         }
+
+        return true;
     }
 }

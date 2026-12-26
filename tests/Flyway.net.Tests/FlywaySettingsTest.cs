@@ -107,6 +107,21 @@ public class FlywaySettingsTest
         Assert.Equal(["-ignoreMigrationPatterns="], arguments);
     }
 
+    [Theory]
+    [InlineData("placeholders")]
+    [InlineData("jdbcProperties")]
+    public void NameWithAnEqualsSignIsRejected(string setting)
+    {
+        // Arrange
+        var map = new Dictionary<string, string> { ["a=b"] = "v" };
+        var settings = setting == "placeholders"
+            ? new FlywaySettings { Placeholders = map }
+            : new FlywaySettings { Environment = "e", JdbcProperties = map };
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => settings.ToArguments());
+    }
+
     [Fact]
     public void DebugIsAFlagWithoutAValue()
     {

@@ -18,6 +18,10 @@ public sealed class FlywayConfiguration
     private const string FlywaySection = "flyway";
     private const string EnvironmentsSection = "environments";
 
+    // Parameters without a property that are lists: comma-separated on the command line, arrays in a file.
+    private static readonly HashSet<string> ListParameters =
+        new(StringComparer.OrdinalIgnoreCase) { "cherryPick", "errorOverrides", "loggers" };
+
     private readonly TomlTable _document;
 
     /// <summary>Creates an empty configuration.</summary>
@@ -86,16 +90,19 @@ public sealed class FlywayConfiguration
     public string ToToml()
     {
         Validate(Settings);
-        WriteSettings(TomlSection.GetOrAdd(_document, FlywaySection), Settings);
-        TomlSection.RemoveIfEmpty(_document, FlywaySection);
-        WriteEnvironments();
 
-        return TomlSerializer.Serialize(_document);
+        // Written into a copy, so that a failure half way does not change this configuration.
+        var document = TomlSerializer.Deserialize<TomlTable>(TomlSerializer.Serialize(_document)) ?? new TomlTable();
+        WriteSettings(TomlSection.GetOrAdd(document, FlywaySection), Settings);
+        TomlSection.RemoveIfEmpty(document, FlywaySection);
+        WriteEnvironments(document);
+
+        return TomlSerializer.Serialize(document);
     }
 
-    private void WriteEnvironments()
+    private void WriteEnvironments(TomlTable document)
     {
-        var environments = TomlSection.GetOrAdd(_document, EnvironmentsSection);
+        var environments = TomlSection.GetOrAdd(document, EnvironmentsSection);
 
         foreach (var removed in environments.Sections().Select(pair => pair.Key).Where(name => !Environments.ContainsKey(name)).ToList())
         {
@@ -107,7 +114,7 @@ public sealed class FlywayConfiguration
             WriteEnvironment(environments.Section(pair.Key), pair.Value);
         }
 
-        TomlSection.RemoveIfEmpty(_document, EnvironmentsSection);
+        TomlSection.RemoveIfEmpty(document, EnvironmentsSection);
     }
 
     // Flyway rejects these in [flyway]; saying so here beats a file that fails when used.
@@ -149,7 +156,7 @@ public sealed class FlywayConfiguration
         Locations = section.List("locations"),
         FailOnMissingLocations = section.Flag("failOnMissingLocations"),
         JarDirs = section.List("jarDirs"),
-        Resolvers = section.List("resolvers"),
+        Resolvers = section.List("migrationResolvers"),
         SkipDefaultResolvers = section.Flag("skipDefaultResolvers"),
         Callbacks = section.List("callbacks"),
         CallbackLocations = section.List("callbackLocations"),
@@ -191,7 +198,7 @@ public sealed class FlywayConfiguration
         section.Set("locations", settings.Locations);
         section.Set("failOnMissingLocations", settings.FailOnMissingLocations);
         section.Set("jarDirs", settings.JarDirs);
-        section.Set("resolvers", settings.Resolvers);
+        section.Set("migrationResolvers", settings.Resolvers);
         section.Set("skipDefaultResolvers", settings.SkipDefaultResolvers);
         section.Set("callbacks", settings.Callbacks);
         section.Set("callbackLocations", settings.CallbackLocations);
@@ -235,7 +242,17 @@ public sealed class FlywayConfiguration
         }
 
         // The same rules as on the command line.
-        FlywaySettings.ValidateNames(settings.AdditionalParameters.Keys, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var names = settings.AdditionalParameters.Keys;
+        FlywaySettings.ValidateNames(names, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        // In a file, a name cannot be a value and also a section of other names.
+        var overlapping = names.FirstOrDefault(
+            name => names.Any(other => other.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase)));
+
+        if (overlapping is not null)
+        {
+            throw new ArgumentException($"'{overlapping}' is set and is also the start of other names.");
+        }
 
         foreach (var pair in settings.AdditionalParameters)
         {
@@ -246,13 +263,38 @@ public sealed class FlywayConfiguration
                 throw new ArgumentException($"'{pair.Key}' has a property of its own, or belongs to an environment.");
             }
 
-            var target = path.Take(path.Length - 1).Aggregate(section, (current, name) => current.Section(name));
-            target.Set(path[path.Length - 1], pair.Value);
+            var name = path[path.Length - 1];
+            TomlSection target;
+
+            try
+            {
+                target = path.Take(path.Length - 1).Aggregate(section, (current, part) => current.Section(part));
+            }
+            catch (FormatException exception)
+            {
+                throw new ArgumentException($"'{pair.Key}' is under a key of the file that is not a section.", exception);
+            }
+
+            if (target.IsSection(name))
+            {
+                throw new ArgumentException($"'{pair.Key}' is a section of the file, which a value would replace.");
+            }
+
+            if (ListParameters.Contains(pair.Key) || target.IsList(name))
+            {
+                var items = pair.Value.Split(',').Select(item => item.Trim()).ToArray();
+                target.Set(name, pair.Value.Length == 0 ? Array.Empty<string>() : items);
+            }
+            else
+            {
+                target.Set(name, pair.Value);
+            }
         }
     }
 
     private static bool IsKnownKey(string key) =>
         key.Equals(EnvironmentsSection, StringComparison.OrdinalIgnoreCase)
+        || key.Equals("migrationResolvers", StringComparison.OrdinalIgnoreCase) // FlywaySettings.Resolvers
         || HasProperty(typeof(FlywayEnvironment), key)
         || (!key.Equals(nameof(FlywaySettings.AdditionalParameters), StringComparison.OrdinalIgnoreCase)
             && HasProperty(typeof(FlywaySettings), key));

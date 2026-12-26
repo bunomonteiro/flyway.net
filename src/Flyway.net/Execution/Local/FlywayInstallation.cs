@@ -123,7 +123,7 @@ public sealed class FlywayInstallation
         return string.IsNullOrEmpty(all) ? "LC_CTYPE" : "LC_ALL";
     }
 
-    // As flyway.cmd does: spaces separate, except between double quotes, which are not part of the argument.
+    // As the scripts do: white space separates, except between double quotes, which are not part of the argument.
     private static IEnumerable<string> SplitArguments(string text)
     {
         var argument = new StringBuilder();
@@ -137,7 +137,7 @@ public sealed class FlywayInstallation
                 quoted = !quoted;
                 started = true;
             }
-            else if (!quoted && c is ' ' or '\t')
+            else if (!quoted && c is ' ' or '\t' or '\r' or '\n')
             {
                 if (started)
                 {

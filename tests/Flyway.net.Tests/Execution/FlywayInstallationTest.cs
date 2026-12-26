@@ -138,6 +138,20 @@ public sealed class FlywayInstallationTest : IDisposable
         Assert.Contains("-Xmx1g", arguments);
     }
 
+    [Fact]
+    public void JavaArgsOfSeveralLinesAreSeparated()
+    {
+        // Arrange
+        _environment["JAVA_ARGS"] = "-Xms256m\r\n-Xmx1g\n";
+
+        // Act
+        var arguments = Installation().JavaArguments();
+
+        // Assert
+        Assert.Contains("-Xms256m", arguments);
+        Assert.Contains("-Xmx1g", arguments);
+    }
+
     [Theory]
     [InlineData(null, null, null, "LC_CTYPE")]
     [InlineData("", "", "C", "LC_CTYPE")]

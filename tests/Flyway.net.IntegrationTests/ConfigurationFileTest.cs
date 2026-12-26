@@ -125,6 +125,30 @@ public sealed class ConfigurationFileTest : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task FlywayAcceptsAListGivenAsAnAdditionalParameter(bool docker)
+    {
+        // Arrange
+        var database = await _postgres.CreateDatabaseAsync(Token);
+        var client = Client(docker, database);
+        var settings = SaveFile(docker, database);
+        var path = Path.Combine(_folder.FullName, "generated.toml");
+        var configuration = FlywayConfiguration.Load(path);
+        configuration.Settings = configuration.Settings with
+        {
+            AdditionalParameters = new Dictionary<string, string> { ["loggers"] = "slf4j" },
+        };
+        configuration.Save(path);
+
+        // Act
+        var migrate = await client.MigrateAsync(settings, Token);
+
+        // Assert
+        Assert.Equal(2, migrate.MigrationsExecuted);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task SettingsTakePrecedenceOverTheFile(bool docker)
     {
         // Arrange

@@ -224,8 +224,7 @@ public class FlywayConfigurationTest
 
     [Theory]
     [InlineData("[flyway]\ncherryPick = [\"1\", \"2\"]")]
-    [InlineData("[flyway.cherryPick]\na = \"1\"")]
-    public void AdditionalParameterReplacesAListOrATableOfTheFile(string toml)
+    public void AdditionalParameterReplacesAListOfTheFile(string toml)
     {
         // Arrange
         var configuration = FlywayConfiguration.Parse(toml);
@@ -238,7 +237,98 @@ public class FlywayConfigurationTest
         var saved = configuration.ToToml();
 
         // Assert
-        Assert.Contains("cherryPick = \"3\"", saved);
+        Assert.Contains("cherryPick = ", saved);
+        Assert.Contains("\"3\"", saved);
+        Assert.DoesNotContain("\"1\"", saved);
+    }
+
+    [Theory]
+    [InlineData("", "loggers", "slf4j,console")]
+    [InlineData("[flyway]\nother = [\"old\"]", "other", "slf4j,console")]
+    [InlineData("", "loggers", "slf4j, console ")]
+    public void AdditionalParameterThatIsAListIsWrittenAsOne(string toml, string name, string value)
+    {
+        // Arrange
+        var configuration = FlywayConfiguration.Parse(toml);
+        configuration.Settings = new FlywaySettings
+        {
+            AdditionalParameters = new Dictionary<string, string> { [name] = value },
+        };
+
+        // Act
+        var saved = configuration.ToToml();
+
+        // Assert
+        Assert.Matches(name + @" = \[\s*""slf4j"",\s*""console"",?\s*\]", saved);
+    }
+
+    [Theory]
+    [InlineData("", "a", "a.b")]
+    [InlineData("", "a.b", "a")]
+    [InlineData("", "a.b.c", "A.B")]
+    public void AdditionalParameterNamesThatOverlapAreRejected(string toml, string first, string second)
+    {
+        // Arrange
+        var configuration = FlywayConfiguration.Parse(toml);
+        configuration.Settings = new FlywaySettings
+        {
+            AdditionalParameters = new Dictionary<string, string> { [first] = "x", [second] = "y" },
+        };
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => configuration.ToToml());
+    }
+
+    [Fact]
+    public void AdditionalParameterUnderAValueOfTheFileIsRejected()
+    {
+        // Arrange
+        var configuration = FlywayConfiguration.Parse("[flyway]\na = \"x\"");
+        configuration.Settings = new FlywaySettings
+        {
+            AdditionalParameters = new Dictionary<string, string> { ["a.b"] = "y" },
+        };
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => configuration.ToToml());
+    }
+
+    [Theory]
+    [InlineData("[flyway.check]\na = \"1\"", "check")]
+    [InlineData("[flyway.check]\na = \"1\"", "loggers.check")]
+    [InlineData("[[flyway.check]]\na = \"1\"", "check")]
+    public void AdditionalParameterDoesNotReplaceASectionOfTheFile(string toml, string name)
+    {
+        // Arrange
+        var configuration = FlywayConfiguration.Parse(toml.Replace("flyway.check", "flyway." + name));
+        configuration.Settings = new FlywaySettings
+        {
+            AdditionalParameters = new Dictionary<string, string> { [name] = "x" },
+        };
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => configuration.ToToml());
+    }
+
+    [Fact]
+    public void AConfigurationThatCouldNotBeSavedIsNotChanged()
+    {
+        // Arrange
+        var configuration = new FlywayConfiguration
+        {
+            Settings = new FlywaySettings
+            {
+                AdditionalParameters = new Dictionary<string, string> { ["first"] = "1", ["url"] = "2" },
+            },
+        };
+        Assert.Throws<ArgumentException>(() => configuration.ToToml());
+        configuration.Settings = new FlywaySettings { Table = "t" };
+
+        // Act
+        var saved = configuration.ToToml();
+
+        // Assert
+        Assert.DoesNotContain("first", saved);
     }
 
     [Fact]
