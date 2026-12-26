@@ -47,6 +47,34 @@ Also available: `RepairAsync`, `BaselineAsync`, `TestConnectionAsync`, `VersionA
 What is left null in `FlywaySettings` is not sent, so Flyway's configuration files apply. Parameters without
 a property go in `AdditionalParameters`.
 
+### Configuration file
+`FlywayConfiguration` reads and writes `flyway.toml`. How to connect goes in an environment, the rest in
+`Settings`, which is the `[flyway]` section.
+
+```c#
+var configuration = new FlywayConfiguration // or FlywayConfiguration.Load("flyway.toml")
+{
+    Settings = new FlywaySettings { Environment = "production", Locations = ["filesystem:sql"] },
+};
+configuration.Environments["production"] = new FlywayEnvironment
+{
+    Url = "jdbc:postgresql://localhost:5432/my_database",
+    User = "me",
+    Password = "${env.DB_PASSWORD}", // Flyway reads the variable; the password stays out of the file
+};
+configuration.Save("flyway.toml");
+
+await flyway.MigrateAsync(new FlywaySettings { ConfigFiles = ["flyway.toml"] });
+```
+
+- What the settings of a command set takes precedence over the file, including `Environment`.
+- Saving keeps the keys and sections the library does not know, but **not comments or formatting**.
+- A password written as is stays in plain text in the file.
+- Relative paths are resolved against Flyway's working directory, not the file's folder. With Docker, paths are
+  those of the container, such as `/flyway/sql`.
+- Flyway also reads the `conf/flyway.toml` of its installation, if there is one.
+- Flyway ignores an unknown key of an environment without any warning.
+
 ### Errors
 A command that fails throws `FlywayException`, with `ErrorCode`, `SqlState`, `ExitCode` and, for a failed
 migration, `PartialResult`.

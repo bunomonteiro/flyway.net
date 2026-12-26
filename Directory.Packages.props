@@ -8,6 +8,7 @@
   <ItemGroup>
     <!-- Library -->
     <PackageVersion Include="PolySharp" Version="1.15.0" />
+    <PackageVersion Include="Tomlyn" Version="2.11.6" />
     <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
