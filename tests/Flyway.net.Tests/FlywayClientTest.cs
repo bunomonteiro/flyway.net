@@ -15,7 +15,7 @@ public class FlywayClientTest
             new FlywaySettings { User = "me", Password = "s3cret" }, Token);
 
         Assert.True(result.Success);
-        Assert.Equal(new[] { "-user=me", "-outputType=json", "migrate" }, executor.Request!.Arguments);
+        Assert.Equal(new[] { "-user=me", "-outputType=json", "-outputLogsInJson=true", "migrate" }, executor.Request!.Arguments);
         Assert.Equal("s3cret", executor.Request.Password);
     }
 

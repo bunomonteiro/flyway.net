@@ -86,6 +86,22 @@ await flyway.MigrateAsync(new FlywaySettings { ConfigFiles = ["flyway.toml"] });
 - Flyway also reads the `conf/flyway.toml` of its installation, if there is one.
 - Flyway ignores an unknown key of an environment without any warning.
 
+### Log
+Every result has a `Log` with what Flyway reported while running, including what migrations and callbacks
+wrote, such as the tables of a `select` and the notices of the database. A `FlywayException` has it too.
+
+```c#
+var migrate = await flyway.MigrateAsync(settings);
+
+foreach (var entry in migrate.Log)
+{
+    Console.WriteLine(entry); // INFO: Migrating schema "public" to version "1 - create person"
+}
+```
+
+The log arrives when the command ends, not while it runs. It can hold data that your scripts `select`, so
+mind where you write it. To run without the SQL callbacks, set `SkipDefaultCallbacks`.
+
 ### Errors
 A command that fails throws `FlywayException`, with `ErrorCode`, `SqlState`, `ExitCode` and, for a failed
 migration, `PartialResult`.
@@ -171,7 +187,7 @@ catch (FlywayException exception)
 | `options.Url.Value = x` | `new FlywaySettings { Url = x }`, then `settings with { ... }` |
 | `FlywayOutputResult` | One result per command: `MigrateResult`, `InfoResult`, ... |
 | `HasError`, `ErrorMessage` | `FlywayException` |
-| `RawOutput` | `FlywayException.StandardOutput`, or call the executor yourself |
+| `RawOutput` | `Log` of the result or of the `FlywayException` |
 | `History` | `InfoResult.Migrations`, `MigrateResult.Migrations` |
 | `Version` (`SemVer`), `Edition` | `FlywayResult.FlywayVersion`, `VersionResult.Edition` |
 | `FlywayConfiguration` (`.conf` file) | `FlywayConfiguration` (`flyway.toml`), a different class |

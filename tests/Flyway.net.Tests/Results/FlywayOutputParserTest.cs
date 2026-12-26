@@ -200,6 +200,36 @@ public class FlywayOutputParserTest
         Assert.DoesNotContain("cret", exception.StandardOutput);
     }
 
+    private const string LogLines =
+        "Picked up JAVA_TOOL_OPTIONS: -Xmx1g\r\n" +
+        "{\"level\":\"INFO\",\"message\":\"| sel |\"}\r\n" +
+        "{not json\r\n" +
+        "{\"other\":1}\r\n" +
+        "{\"level\":\"WARN\",\"message\":\"DB: s3cret \\\"é\\\"\"}\r\n";
+
+    [Fact]
+    public void ResultCarriesTheLogWithoutThePassword()
+    {
+        var execution = new FlywayExecutionResult(0, """{ "version": "13.15.0", "command": "version" }""", LogLines);
+
+        var log = FlywayOutputParser.Parse<VersionResult>(execution, "s3cret").Log;
+
+        Assert.Equal(["INFO: | sel |", "WARN: DB: ******** \"é\""], log.Select(entry => entry.ToString()));
+    }
+
+    [Theory]
+    [InlineData("""{ "error": { "message": "boom" } }""")]
+    [InlineData("not json")]
+    public void FailureCarriesTheLog(string output)
+    {
+        var execution = new FlywayExecutionResult(1, output, LogLines);
+
+        var exception = Assert.Throws<FlywayException>(() => FlywayOutputParser.Parse<VersionResult>(execution, "s3cret"));
+
+        Assert.Equal(2, exception.Log.Count);
+        Assert.DoesNotContain("s3cret", exception.Log[1].Message);
+    }
+
     [Fact]
     public void ReleaseCandidateVersionIsKeptAsText()
     {

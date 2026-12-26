@@ -2,10 +2,11 @@ using Flyway.net.Results;
 
 namespace Flyway.net.Execution;
 
-/// <summary>Runs one command asking for JSON, and reads the answer.</summary>
+/// <summary>Runs one command asking for JSON, result and log, and reads the answer.</summary>
 internal sealed class FlywayCommandRunner
 {
     private const string OutputType = "-outputType=";
+    private const string LogsInJson = "-outputLogsInJson=";
 
     private readonly IFlywayExecutor _executor;
 
@@ -20,10 +21,12 @@ internal sealed class FlywayCommandRunner
         CancellationToken cancellationToken = default)
         where T : FlywayResult
     {
-        // Flyway fails when a parameter is repeated, so any output type of the caller is dropped.
+        // Flyway fails when a parameter is repeated, so these are dropped if the caller sends them.
+        // The result goes to stdout and the log, which would otherwise be lost, to stderr.
         var all = arguments
-            .Where(argument => !argument.StartsWith(OutputType, StringComparison.OrdinalIgnoreCase))
-            .Concat(new[] { OutputType + "json", command });
+            .Where(argument => !argument.StartsWith(OutputType, StringComparison.OrdinalIgnoreCase)
+                && !argument.StartsWith(LogsInJson, StringComparison.OrdinalIgnoreCase))
+            .Concat(new[] { OutputType + "json", LogsInJson + "true", command });
 
         var request = new FlywayExecutionRequest(all)
         {

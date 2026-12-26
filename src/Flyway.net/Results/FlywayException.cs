@@ -32,6 +32,9 @@ public sealed class FlywayException : Exception
     /// <summary>The password of the request is masked.</summary>
     public string StandardError { get; }
 
+    /// <summary>What Flyway reported before failing, as <see cref="FlywayResult.Log"/>.</summary>
+    public IReadOnlyList<FlywayLogEntry> Log { get; init; } = Array.Empty<FlywayLogEntry>();
+
     /// <summary>Null when Flyway did not report one, as when its output is not JSON.</summary>
     public FlywayError? Error { get; }
 

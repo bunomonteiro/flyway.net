@@ -12,11 +12,11 @@ public class FlywayCommandRunnerTest
 
         await new FlywayCommandRunner(executor).RunAsync<TestConnectionResult>(
             "testConnection",
-            new[] { "-url=x", "-OUTPUTTYPE=text" },
+            new[] { "-url=x", "-OUTPUTTYPE=text", "-outputLogsInJson=false" },
             "s3cret",
             cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.Equal(new[] { "-url=x", "-outputType=json", "testConnection" }, executor.Request!.Arguments);
+        Assert.Equal(new[] { "-url=x", "-outputType=json", "-outputLogsInJson=true", "testConnection" }, executor.Request!.Arguments);
         Assert.Equal("s3cret", executor.Request.Password);
     }
 

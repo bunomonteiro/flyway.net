@@ -4,7 +4,7 @@ using Flyway.net.Execution;
 
 namespace Flyway.net.Results;
 
-/// <summary>Turns what a run with <c>-outputType=json</c> wrote into a result or a <see cref="FlywayException"/>.</summary>
+/// <summary>Turns what a run with <c>-outputType=json</c> and <c>-outputLogsInJson=true</c> wrote into a result or a <see cref="FlywayException"/>.</summary>
 internal static class FlywayOutputParser
 {
     private const string Mask = "********";
@@ -51,7 +51,7 @@ internal static class FlywayOutputParser
                     throw Unexpected(execution, password, $"did not return a {typeof(T).Name}");
                 }
 
-                return root.Deserialize<T>(Options)!;
+                return root.Deserialize<T>(Options)! with { Log = ReadLog(execution.StandardError, password) };
             }
             catch (Exception exception) when (exception is JsonException or FormatException or InvalidOperationException)
             {
@@ -70,13 +70,48 @@ internal static class FlywayOutputParser
         // Only a command that got to run reports what it did along with the error.
         var partial = IsResultOf<T>(root) ? root.Deserialize<T>(Options) : null;
 
+        var log = ReadLog(execution.StandardError, password);
+
         return new FlywayException(
             error.Message ?? $"Flyway failed with exit code {execution.ExitCode}.",
             execution.ExitCode,
             Redact(execution.StandardOutput, password)!,
             Redact(execution.StandardError, password)!,
             error,
-            partial);
+            partial is null ? null : partial with { Log = log })
+        {
+            Log = log,
+        };
+    }
+
+    // One JSON object per line. Anything else there, such as a message of Java, stays in StandardError only.
+    private static IReadOnlyList<FlywayLogEntry> ReadLog(string standardError, string? password)
+    {
+        var entries = new List<FlywayLogEntry>();
+
+        foreach (var line in standardError.Split('\n'))
+        {
+            if (!line.StartsWith("{", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            try
+            {
+                var entry = JsonSerializer.Deserialize<FlywayLogEntry>(line, Options);
+
+                if (entry is { Level.Length: > 0, Message: not null })
+                {
+                    entries.Add(entry with { Message = Redact(entry.Message, password)! });
+                }
+            }
+            catch (JsonException)
+            {
+                // Not a line of the log.
+            }
+        }
+
+        return entries;
     }
 
     // How each document says which command wrote it.
@@ -108,7 +143,10 @@ internal static class FlywayOutputParser
             execution.ExitCode,
             output,
             error,
-            innerException: inner);
+            innerException: inner)
+        {
+            Log = ReadLog(execution.StandardError, password),
+        };
     }
 
     private static string? Redact(string? text, string? password)
