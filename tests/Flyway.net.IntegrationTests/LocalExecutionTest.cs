@@ -47,6 +47,7 @@ public sealed class LocalExecutionTest : IDisposable
     [Fact]
     public async Task ArgumentsArriveUnchanged()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var sql = new StringBuilder("CREATE TABLE received (position integer, value text);\n");
 
@@ -58,6 +59,7 @@ public sealed class LocalExecutionTest : IDisposable
 
         AddMigration("V1__values.sql", sql.ToString());
 
+        // Act
         var result = await FlywayCli.RunAsync(
             database,
             "migrate",
@@ -67,6 +69,7 @@ public sealed class LocalExecutionTest : IDisposable
             processRunner: null,
             Token);
 
+        // Assert
         Assert.True(result.ExitCode == 0, result.StandardOutput + result.StandardError);
 
         // Hexadecimal, so that the comparison does not depend on how psql output is decoded.
@@ -83,11 +86,14 @@ public sealed class LocalExecutionTest : IDisposable
     [Fact]
     public async Task OutputIsReadAsUtf8()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         AddMigration("V1__criação.sql", "SELECT 1;");
 
+        // Act
         var result = await FlywayCli.RunAsync(database, "info", _migrations.FullName, [], processRunner: null, Token);
 
+        // Assert
         var migration = result.Json().GetProperty("migrations")[0];
         Assert.Equal("criação", migration.GetProperty("description").GetString());
         Assert.Contains(_migrations.Name, migration.GetProperty("filepath").GetString());
@@ -96,12 +102,14 @@ public sealed class LocalExecutionTest : IDisposable
     [Fact]
     public async Task TextOutsideAsciiArrivesWithoutALocale()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         AddMigration("V1__value.sql", "CREATE TABLE received AS SELECT '${value}' AS value;");
         var environment = FlywayCli.IsolatedEnvironment();
         environment["LANG"] = environment["LC_ALL"] = environment["LC_CTYPE"] = null;
         var executor = new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate()));
 
+        // Act
         var result = await executor.ExecuteAsync(
             new FlywayExecutionRequest(
             [
@@ -117,6 +125,7 @@ public sealed class LocalExecutionTest : IDisposable
             },
             Token);
 
+        // Assert
         Assert.True(result.ExitCode == 0, result.StandardOutput + result.StandardError);
         Assert.Equal("t", await _postgres.QueryAsync(database, "SELECT encode(convert_to(value, 'UTF8'), 'hex') = '61c3a7c3a36f20c3bc' FROM received", Token));
     }
@@ -124,21 +133,25 @@ public sealed class LocalExecutionTest : IDisposable
     [Fact]
     public async Task PasswordWithSpecialCharactersConnects()
     {
+        // Arrange
         const string password = "p@ss \"w0rd\" & | ' %x% ção 日本Ω";
         var database = await _postgres.CreateDatabaseAsync(Token);
         var role = $"role_{database.Name}";
         await _postgres.QueryAsync(
             database, $"CREATE ROLE {role} LOGIN PASSWORD '{password.Replace("'", "''")}'", Token);
 
+        // Act
         var result = await FlywayCli.RunAsync(
             database.WithCredentials(role, password), "info", "basic", Token);
 
+        // Assert
         Assert.True(result.ExitCode == 0, result.StandardOutput + result.StandardError);
     }
 
     [Fact]
     public async Task CancellationStopsJava()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         AddMigration("V1__slow.sql", "SELECT pg_sleep(120);");
         var processId = 0;
@@ -148,9 +161,12 @@ public sealed class LocalExecutionTest : IDisposable
         var migrate = FlywayCli.RunAsync(database, "migrate", _migrations.FullName, [], runner, cancellation.Token);
 
         await WaitForSleepingMigrationAsync(database, migrate);
+
+        // Act
         var stopwatch = Stopwatch.StartNew();
         cancellation.Cancel();
 
+        // Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => migrate);
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), $"Took {stopwatch.Elapsed}.");
         Assert.NotEqual(0, processId);

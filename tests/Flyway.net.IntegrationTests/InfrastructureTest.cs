@@ -10,10 +10,13 @@ public class InfrastructureTest(PostgresFixture postgres)
     [Fact]
     public async Task InfoRunsAgainstAFreshDatabase()
     {
+        // Arrange
         var database = await postgres.CreateDatabaseAsync(Token);
 
+        // Act
         var result = await FlywayCli.RunAsync(database, "info", "basic", Token);
 
+        // Assert
         Assert.Equal(0, result.ExitCode);
         var json = result.Json();
         Assert.Equal(database.Name, json.GetProperty("database").GetString());
@@ -26,10 +29,13 @@ public class InfrastructureTest(PostgresFixture postgres)
     [Fact]
     public async Task BasicMigrationsApply()
     {
+        // Arrange
         var database = await postgres.CreateDatabaseAsync(Token);
 
+        // Act
         var result = await FlywayCli.RunAsync(database, "migrate", "basic", Token);
 
+        // Assert
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(2, result.Json().GetProperty("migrationsExecuted").GetInt32());
     }
@@ -37,10 +43,13 @@ public class InfrastructureTest(PostgresFixture postgres)
     [Fact]
     public async Task BrokenMigrationFails()
     {
+        // Arrange
         var database = await postgres.CreateDatabaseAsync(Token);
 
+        // Act
         var result = await FlywayCli.RunAsync(database, "migrate", "broken", Token);
 
+        // Assert
         Assert.Equal(1, result.ExitCode);
         var json = result.Json();
         Assert.False(json.GetProperty("success").GetBoolean());
@@ -50,11 +59,14 @@ public class InfrastructureTest(PostgresFixture postgres)
     [Fact]
     public async Task PlaceholderMigrationApplies()
     {
+        // Arrange
         var database = await postgres.CreateDatabaseAsync(Token);
 
+        // Act
         var result = await FlywayCli.RunAsync(
             database, "migrate", "placeholder", Token, "-placeholders.table_name=from_placeholder");
 
+        // Assert
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(1, result.Json().GetProperty("migrationsExecuted").GetInt32());
     }

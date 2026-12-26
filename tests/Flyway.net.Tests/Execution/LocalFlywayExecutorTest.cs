@@ -12,16 +12,19 @@ public sealed class LocalFlywayExecutorTest : IDisposable
     [Fact]
     public async Task PasswordGoesInTheEnvironmentAndNotInTheArguments()
     {
+        // Arrange
         var runner = new RecordingProcessRunner();
         var executor = new LocalFlywayExecutor(new FlywayInstallation(_folder.Path), runner)
         {
             WorkingDirectory = _folder.Path,
         };
 
+        // Act
         await executor.ExecuteAsync(
             new FlywayExecutionRequest(new[] { "-user=me", "info" }) { Password = "s3cret" },
             TestContext.Current.CancellationToken);
 
+        // Assert
         var request = Assert.IsType<ProcessRequest>(runner.Request);
         Assert.Equal("s3cret", request.EnvironmentVariables["FLYWAY_PASSWORD"]);
         Assert.DoesNotContain(request.Arguments, argument => argument.Contains("s3cret"));
@@ -29,27 +32,43 @@ public sealed class LocalFlywayExecutorTest : IDisposable
         Assert.Equal(_folder.Path, request.WorkingDirectory);
     }
 
+    // No Windows ANSI code page, other than UTF-8, holds all of these.
+    private const string OutsideTheCodePage = "\u65e5\u03a9\u0e01\ud83d\ude00";
+
     [Fact]
     public async Task ArgumentOutsideTheWindowsCodePageIsRejected()
     {
-        // No Windows ANSI code page, other than UTF-8, holds all of these.
-        const string value = "\u65e5\u03a9\u0e01\ud83d\ude00";
+        Assert.SkipUnless(Path.DirectorySeparatorChar == '\\', "Only Windows has this limit.");
+
+        // Arrange
         var runner = new RecordingProcessRunner();
         var executor = new LocalFlywayExecutor(new FlywayInstallation(_folder.Path), runner);
-        var request = new FlywayExecutionRequest(new[] { $"-placeholders.name={value}" });
+        var request = new FlywayExecutionRequest(new[] { $"-placeholders.name={OutsideTheCodePage}" });
 
-        if (Path.DirectorySeparatorChar != '\\')
-        {
-            await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
-            Assert.NotNull(runner.Request);
-            return;
-        }
-
+        // Act
         var exception = await Assert.ThrowsAsync<ArgumentException>(
             () => executor.ExecuteAsync(request, TestContext.Current.CancellationToken));
 
+        // Assert
         Assert.Contains("-placeholders.name", exception.Message);
-        Assert.DoesNotContain(value, exception.Message);
+        Assert.DoesNotContain(OutsideTheCodePage, exception.Message);
         Assert.Null(runner.Request);
+    }
+
+    [Fact]
+    public async Task ArgumentOutsideAsciiIsAcceptedOutsideWindows()
+    {
+        Assert.SkipWhen(Path.DirectorySeparatorChar == '\\', "Windows has a code page limit.");
+
+        // Arrange
+        var runner = new RecordingProcessRunner();
+        var executor = new LocalFlywayExecutor(new FlywayInstallation(_folder.Path), runner);
+        var request = new FlywayExecutionRequest(new[] { $"-placeholders.name={OutsideTheCodePage}" });
+
+        // Act
+        await executor.ExecuteAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotNull(runner.Request);
     }
 }

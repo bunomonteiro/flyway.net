@@ -20,8 +20,10 @@ public class FlywayOutputParserTest
     [Fact]
     public void InfoWithPendingMigrationsHasNullsWhereFlywayLeavesEmpty()
     {
+        // Act
         var info = Parse<InfoResult>("info-pending");
 
+        // Assert
         Assert.True(info.AllSchemasEmpty);
         Assert.Null(info.SchemaName);
         Assert.Null(info.SchemaVersion);
@@ -43,8 +45,10 @@ public class FlywayOutputParserTest
     [Fact]
     public void InfoWithAppliedMigrations()
     {
+        // Act
         var info = Parse<InfoResult>("info-applied");
 
+        // Assert
         Assert.Equal("1", info.SchemaVersion);
         Assert.Equal("postgres", info.Migrations[0].InstalledBy);
         Assert.Equal(7, info.Migrations[0].ExecutionTime);
@@ -55,8 +59,10 @@ public class FlywayOutputParserTest
     [Fact]
     public void Migrate()
     {
+        // Act
         var result = Parse<MigrateResult>("migrate-success");
 
+        // Assert
         Assert.True(result.Success);
         Assert.Equal(2, result.MigrationsExecuted);
         Assert.Null(result.InitialSchemaVersion);
@@ -68,8 +74,10 @@ public class FlywayOutputParserTest
     [Fact]
     public void MigrateWithNothingToDo()
     {
+        // Act
         var result = Parse<MigrateResult>("migrate-nothing");
 
+        // Assert
         Assert.True(result.Success);
         Assert.Empty(result.Migrations);
         Assert.Null(result.TargetSchemaVersion);
@@ -78,8 +86,10 @@ public class FlywayOutputParserTest
     [Fact]
     public void FailedMigrationCarriesTheErrorAndThePartialResult()
     {
+        // Act
         var exception = Fails<MigrateResult>("migrate-failed");
 
+        // Assert
         Assert.Equal(1, exception.ExitCode);
         Assert.Equal("FAILED_VERSIONED_MIGRATION", exception.ErrorCode);
         Assert.Equal("42601", exception.SqlState);
@@ -98,8 +108,10 @@ public class FlywayOutputParserTest
     [InlineData("baseline-failed", "ERROR")]
     public void ErrorOnlyDocumentsHaveNoPartialResult(string fixture, string errorCode)
     {
+        // Act
         var exception = Fails<MigrateResult>(fixture);
 
+        // Assert
         Assert.Equal(errorCode, exception.ErrorCode);
         Assert.Null(exception.PartialResult);
         Assert.False(exception.RequiresRedgateEdition);
@@ -111,16 +123,20 @@ public class FlywayOutputParserTest
     [InlineData("redgate-only-oss")]
     public void PaidFeatureIsRecognisedByTheExitCode(string fixture)
     {
+        // Act
         var exception = Fails<MigrateResult>(fixture, exitCode: 35);
 
+        // Assert
         Assert.True(exception.RequiresRedgateEdition);
     }
 
     [Fact]
     public void FailedValidationIsAResult()
     {
+        // Act
         var result = Parse<ValidateResult>("validate-failed");
 
+        // Assert
         Assert.False(result.ValidationSuccessful);
         Assert.Equal("VALIDATE_ERROR", result.ErrorDetails!.ErrorCode);
         var invalid = Assert.Single(result.InvalidMigrations);
@@ -131,8 +147,10 @@ public class FlywayOutputParserTest
     [Fact]
     public void SuccessfulValidation()
     {
+        // Act
         var result = Parse<ValidateResult>("validate-success");
 
+        // Assert
         Assert.True(result.ValidationSuccessful);
         Assert.Equal(2, result.ValidateCount);
         Assert.Null(result.ErrorDetails);
@@ -140,23 +158,53 @@ public class FlywayOutputParserTest
     }
 
     [Fact]
-    public void RepairBaselineCleanAndTestConnection()
+    public void Repair()
     {
-        Assert.Equal("1", Assert.Single(Parse<RepairResult>("repair").MigrationsAligned).Version);
+        // Act
+        var result = Parse<RepairResult>("repair");
 
-        var baseline = Parse<BaselineResult>("baseline-success");
-        Assert.True(baseline.SuccessfullyBaselined);
-        Assert.Equal("1", baseline.BaselineVersion);
+        // Assert
+        Assert.Equal("1", Assert.Single(result.MigrationsAligned).Version);
+    }
 
-        Assert.Equal(new[] { "public" }, Parse<CleanResult>("clean-success").SchemasCleaned);
-        Assert.Equal(new[] { "Flyway" }, Parse<TestConnectionResult>("testconnection").SuccessfulConnections);
+    [Fact]
+    public void Baseline()
+    {
+        // Act
+        var result = Parse<BaselineResult>("baseline-success");
+
+        // Assert
+        Assert.True(result.SuccessfullyBaselined);
+        Assert.Equal("1", result.BaselineVersion);
+    }
+
+    [Fact]
+    public void Clean()
+    {
+        // Act
+        var result = Parse<CleanResult>("clean-success");
+
+        // Assert
+        Assert.Equal(new[] { "public" }, result.SchemasCleaned);
+    }
+
+    [Fact]
+    public void TestConnection()
+    {
+        // Act
+        var result = Parse<TestConnectionResult>("testconnection");
+
+        // Assert
+        Assert.Equal(new[] { "Flyway" }, result.SuccessfulConnections);
     }
 
     [Fact]
     public void DocumentOfAnotherCommandIsRejected()
     {
+        // Act
         var exception = Assert.Throws<FlywayException>(() => Parse<MigrateResult>("info-pending"));
 
+        // Assert
         Assert.Null(exception.Error);
     }
 
@@ -168,12 +216,15 @@ public class FlywayOutputParserTest
     [InlineData(1, "Exception in thread \"main\" java.lang.NoClassDefFoundError")]
     public void UnreadableOutputThrowsWithoutThePassword(int exitCode, string output)
     {
+        // Arrange
         const string password = "p@ss \"word\"";
         var execution = new FlywayExecutionResult(exitCode, output, $"near {password}");
 
+        // Act
         var exception = Assert.Throws<FlywayException>(
             () => FlywayOutputParser.Parse<InfoResult>(execution, password));
 
+        // Assert
         Assert.Equal(exitCode, exception.ExitCode);
         Assert.Null(exception.Error);
         Assert.DoesNotContain(password, exception.Message);
@@ -189,12 +240,15 @@ public class FlywayOutputParserTest
     [InlineData("ção cret", "ção cret")]
     public void PasswordInAnErrorMessageIsMasked(string password, string encoded)
     {
+        // Arrange
         var execution = new FlywayExecutionResult(
             1, $"{{\"error\": {{\"message\": \"bad url ?password={encoded}\"}}}}", string.Empty);
 
+        // Act
         var exception = Assert.Throws<FlywayException>(
             () => FlywayOutputParser.Parse<InfoResult>(execution, password));
 
+        // Assert
         Assert.DoesNotContain("cret", exception.Message);
         Assert.DoesNotContain("cret", exception.Error!.Message);
         Assert.DoesNotContain("cret", exception.StandardOutput);
@@ -210,10 +264,13 @@ public class FlywayOutputParserTest
     [Fact]
     public void ResultCarriesTheLogWithoutThePassword()
     {
+        // Arrange
         var execution = new FlywayExecutionResult(0, """{ "version": "13.15.0", "command": "version" }""", LogLines);
 
+        // Act
         var log = FlywayOutputParser.Parse<VersionResult>(execution, "s3cret").Log;
 
+        // Assert
         Assert.Equal(["INFO: | sel |", "WARN: DB: ******** \"é\""], log.Select(entry => entry.ToString()));
     }
 
@@ -222,10 +279,13 @@ public class FlywayOutputParserTest
     [InlineData("not json")]
     public void FailureCarriesTheLog(string output)
     {
+        // Arrange
         var execution = new FlywayExecutionResult(1, output, LogLines);
 
+        // Act
         var exception = Assert.Throws<FlywayException>(() => FlywayOutputParser.Parse<VersionResult>(execution, "s3cret"));
 
+        // Assert
         Assert.Equal(2, exception.Log.Count);
         Assert.DoesNotContain("s3cret", exception.Log[1].Message);
     }
@@ -233,8 +293,13 @@ public class FlywayOutputParserTest
     [Fact]
     public void ReleaseCandidateVersionIsKeptAsText()
     {
+        // Arrange
         var execution = new FlywayExecutionResult(0, """{ "version": "11.18.0-rc1131", "command": "version" }""", "");
 
-        Assert.Equal("11.18.0-rc1131", FlywayOutputParser.Parse<VersionResult>(execution).FlywayVersion);
+        // Act
+        var result = FlywayOutputParser.Parse<VersionResult>(execution);
+
+        // Assert
+        Assert.Equal("11.18.0-rc1131", result.FlywayVersion);
     }
 }

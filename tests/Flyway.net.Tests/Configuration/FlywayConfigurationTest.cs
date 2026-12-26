@@ -30,12 +30,15 @@ public class FlywayConfigurationTest
         foreach (var property in Properties(typeof(FlywaySettings))
             .Where(p => !NotInTheFile.Contains(p.Name) && p.Name != nameof(FlywaySettings.AdditionalParameters)))
         {
+            // Arrange
             var configuration = new FlywayConfiguration();
             var expected = Sample(property.PropertyType);
             property.SetValue(configuration.Settings, expected);
 
+            // Act
             var actual = property.GetValue(FlywayConfiguration.Parse(configuration.ToToml()).Settings);
 
+            // Assert
             Assert.Equivalent(expected, actual, strict: true);
         }
     }
@@ -45,14 +48,17 @@ public class FlywayConfigurationTest
     {
         foreach (var property in Properties(typeof(FlywayEnvironment)))
         {
+            // Arrange
             var environment = new FlywayEnvironment();
             var expected = Sample(property.PropertyType);
             property.SetValue(environment, expected);
             var configuration = new FlywayConfiguration();
             configuration.Environments["my env"] = environment;
 
+            // Act
             var actual = property.GetValue(FlywayConfiguration.Parse(configuration.ToToml()).Environments["my env"]);
 
+            // Assert
             Assert.Equivalent(expected, actual, strict: true);
         }
     }
@@ -61,12 +67,15 @@ public class FlywayConfigurationTest
     [MemberData(nameof(MisplacedSettings))]
     public void SettingThatFlywayRejectsInTheFileIsNotWritten(string name)
     {
+        // Arrange
         var property = typeof(FlywaySettings).GetProperty(name)!;
         var configuration = new FlywayConfiguration();
         property.SetValue(configuration.Settings, Sample(property.PropertyType));
 
+        // Act
         var exception = Assert.Throws<ArgumentException>(() => configuration.ToToml());
 
+        // Assert
         Assert.Contains(name, exception.Message);
     }
 
@@ -75,6 +84,7 @@ public class FlywayConfigurationTest
     [Fact]
     public void WritesTheSectionsThatFlywayExpects()
     {
+        // Arrange
         var configuration = new FlywayConfiguration
         {
             Settings = new FlywaySettings
@@ -87,8 +97,10 @@ public class FlywayConfigurationTest
         };
         configuration.Environments["local"] = new FlywayEnvironment { Url = "jdbc:x", Schemas = ["a"] };
 
+        // Act
         var toml = configuration.ToToml().Replace("\r\n", "\n");
 
+        // Assert
         Assert.Contains("[flyway]\nenvironment = \"local\"\nlocations = [\"filesystem:sql\"]\n", toml);
         Assert.Contains("[flyway.placeholders]\nname = \"value\"\n", toml);
         Assert.Contains("[flyway.sqlserver.kerberos.login]\nfile = \"x\"\n", toml);
@@ -126,8 +138,10 @@ public class FlywayConfigurationTest
     [Fact]
     public void ReadsTheFormsFlywayAccepts()
     {
+        // Act
         var settings = FlywayConfiguration.Parse(Existing).Settings;
 
+        // Assert
         Assert.Equal(["filesystem:one", "filesystem:two"], settings.Locations);
         Assert.Equal(5, settings.LockRetryCount);
         Assert.Equal("dotted", settings.Placeholders!["a.b"]);
@@ -136,12 +150,15 @@ public class FlywayConfigurationTest
     [Fact]
     public void KeepsWhatItDoesNotKnow()
     {
+        // Arrange
         var configuration = FlywayConfiguration.Parse(Existing);
         configuration.Settings = configuration.Settings with { Table = "history" };
         configuration.Environments["a"] = configuration.Environments["a"] with { User = "me" };
 
+        // Act
         var toml = configuration.ToToml();
 
+        // Assert
         foreach (var kept in new[]
         {
             "unknownAtRoot = 1", "unknownKey = \"kept\"", "connectRetriesLater = 3", "majorTolerance = 2",
@@ -158,12 +175,15 @@ public class FlywayConfigurationTest
     [Fact]
     public void RemovesWhatWasCleared()
     {
+        // Arrange
         var configuration = FlywayConfiguration.Parse(Existing);
         configuration.Settings = configuration.Settings with { Locations = null, Placeholders = null };
         configuration.Environments.Remove("b");
 
+        // Act
         var saved = FlywayConfiguration.Parse(configuration.ToToml());
 
+        // Assert
         Assert.Null(saved.Settings.Locations);
         Assert.Null(saved.Settings.Placeholders);
         Assert.Equal(["a"], saved.Environments.Keys);
@@ -178,6 +198,7 @@ public class FlywayConfigurationTest
     [InlineData("[environments]\na = 1")]
     public void InvalidFilesAreRejected(string toml)
     {
+        // Act & Assert
         Assert.Throws<FormatException>(() => FlywayConfiguration.Parse(toml));
     }
 
@@ -188,25 +209,32 @@ public class FlywayConfigurationTest
     [InlineData("-x")]
     public void AdditionalParameterCannotTakeTheNameOfAProperty(string name)
     {
+        // Arrange
         var configuration = new FlywayConfiguration
         {
             Settings = new FlywaySettings { AdditionalParameters = new Dictionary<string, string> { [name] = "v" } },
         };
 
+        // Act & Assert
         Assert.Throws<ArgumentException>(() => configuration.ToToml());
     }
 
     [Fact]
     public void SavesAndLoadsAFileWithoutByteOrderMark()
     {
+        // Arrange
         var path = Path.Combine(Path.GetTempPath(), $"flyway-{Guid.NewGuid():N}.toml");
+        var configuration = new FlywayConfiguration { Settings = new FlywaySettings { Table = "t" } };
 
         try
         {
-            new FlywayConfiguration { Settings = new FlywaySettings { Table = "t" } }.Save(path);
+            // Act
+            configuration.Save(path);
+            var loaded = FlywayConfiguration.Load(path);
 
+            // Assert
             Assert.Equal((byte)'[', File.ReadAllBytes(path)[0]);
-            Assert.Equal("t", FlywayConfiguration.Load(path).Settings.Table);
+            Assert.Equal("t", loaded.Settings.Table);
         }
         finally
         {
@@ -217,6 +245,13 @@ public class FlywayConfigurationTest
     [Fact]
     public void PasswordIsNotPrinted()
     {
-        Assert.DoesNotContain("s3cret", new FlywayEnvironment { Password = "s3cret" }.ToString());
+        // Arrange
+        var environment = new FlywayEnvironment { Password = "s3cret" };
+
+        // Act
+        var printed = environment.ToString();
+
+        // Assert
+        Assert.DoesNotContain("s3cret", printed);
     }
 }

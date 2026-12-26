@@ -15,6 +15,7 @@ public sealed class FlywayInstallationTest : IDisposable
     [Fact]
     public void FolderWithoutFlywayIsRejected()
     {
+        // Act & Assert
         Assert.Throws<DirectoryNotFoundException>(
             () => new FlywayInstallation(Path.Combine(_folder.Path, "missing")));
     }
@@ -22,36 +23,70 @@ public sealed class FlywayInstallationTest : IDisposable
     [Fact]
     public void ConfiguredJavaComesFirst()
     {
+        // Arrange
         _folder.AddBundledJava();
         _environment["FLYWAY_JAVA_CMD"] = "\"/opt/my java/bin/java\"";
+        var installation = Installation();
 
-        Assert.Equal("/opt/my java/bin/java", Installation().JavaExecutable);
+        // Act
+        var java = installation.JavaExecutable;
+
+        // Assert
+        Assert.Equal("/opt/my java/bin/java", java);
     }
 
     [Fact]
     public void BundledJavaComesBeforeJavaHome()
     {
+        // Arrange
         var bundled = _folder.AddBundledJava();
         _environment["JAVA_HOME"] = "/opt/jdk";
+        var installation = Installation();
 
-        Assert.Equal(bundled, Installation().JavaExecutable);
+        // Act
+        var java = installation.JavaExecutable;
+
+        // Assert
+        Assert.Equal(bundled, java);
     }
 
     [Fact]
-    public void JavaHomeThenPath()
+    public void WithoutJavaHomeJavaComesFromThePath()
     {
-        Assert.Equal("java", Installation().JavaExecutable);
+        // Arrange
+        var installation = Installation();
 
+        // Act
+        var java = installation.JavaExecutable;
+
+        // Assert
+        Assert.Equal("java", java);
+    }
+
+    [Fact]
+    public void JavaHomeComesBeforeThePath()
+    {
+        // Arrange
         _environment["JAVA_HOME"] = "/opt/jdk";
+        var installation = Installation();
 
-        Assert.StartsWith(Path.Combine("/opt/jdk", "bin", "java"), Installation().JavaExecutable);
+        // Act
+        var java = installation.JavaExecutable;
+
+        // Assert
+        Assert.StartsWith(Path.Combine("/opt/jdk", "bin", "java"), java);
     }
 
     [Fact]
     public void UnsetClassPathAddsNoEmptyEntry()
     {
-        var entries = Installation().ClassPath.Split(Path.PathSeparator);
+        // Arrange
+        var installation = Installation();
 
+        // Act
+        var entries = installation.ClassPath.Split(Path.PathSeparator);
+
+        // Assert
         Assert.DoesNotContain(string.Empty, entries);
         Assert.Contains(Path.Combine(_folder.Path, "lib", "flyway", "*"), entries);
         Assert.Contains(Path.Combine(_folder.Path, "drivers", "*"), entries);
@@ -60,19 +95,28 @@ public sealed class FlywayInstallationTest : IDisposable
     [Fact]
     public void InheritedClassPathComesFirst()
     {
+        // Arrange
         _environment["CLASSPATH"] = "extra.jar";
+        var installation = Installation();
 
-        Assert.Equal("extra.jar", Installation().ClassPath.Split(Path.PathSeparator)[0]);
+        // Act
+        var entries = installation.ClassPath.Split(Path.PathSeparator);
+
+        // Assert
+        Assert.Equal("extra.jar", entries[0]);
     }
 
     [Fact]
     public void JavaArgsAndProxiesAreApplied()
     {
+        // Arrange
         _environment["JAVA_ARGS"] = "-Xmx256m  -Da=b";
         _environment["FLYWAY_USE_SYSTEM_PROXIES"] = "TRUE";
 
+        // Act
         var arguments = Installation().JavaArguments();
 
+        // Assert
         Assert.Contains("-Xmx256m", arguments);
         Assert.Contains("-Da=b", arguments);
         Assert.Contains("-Djava.net.useSystemProxies=true", arguments);
@@ -89,8 +133,13 @@ public sealed class FlywayInstallationTest : IDisposable
     [InlineData("en_US.ISO-8859-1", "C", null, null)]
     public void ALocaleIsOnlyGivenWhenNoneWasChosen(string? all, string? ctype, string? lang, string? expected)
     {
+        // Arrange
         var variables = new Dictionary<string, string?> { ["LC_ALL"] = all, ["LC_CTYPE"] = ctype, ["LANG"] = lang };
 
-        Assert.Equal(expected, FlywayInstallation.LocaleVariableToSet(name => variables[name]));
+        // Act
+        var variable = FlywayInstallation.LocaleVariableToSet(name => variables[name]);
+
+        // Assert
+        Assert.Equal(expected, variable);
     }
 }

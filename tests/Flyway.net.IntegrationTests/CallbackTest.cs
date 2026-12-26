@@ -61,13 +61,16 @@ public sealed class CallbackTest : IDisposable
     [InlineData(true)]
     public async Task TablesFromCallbacksDoNotReachTheResult(bool docker)
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (executor, settings) = Arrange(docker, database);
         var flyway = new FlywayClient(executor);
 
+        // Act
         var migrate = await flyway.MigrateAsync(settings, Token);
         var info = await flyway.InfoAsync(settings, Token);
 
+        // Assert
         Assert.Equal(1, migrate.MigrationsExecuted);
         Assert.Equal("Success", Assert.Single(info.Migrations).State);
         Assert.Equal("3", await CallbacksRunAsync(database));
@@ -78,13 +81,16 @@ public sealed class CallbackTest : IDisposable
     [InlineData(true)]
     public async Task DefaultCallbacksCanBeSkipped(bool docker)
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (executor, settings) = Arrange(docker, database);
         var flyway = new FlywayClient(executor);
 
+        // Act
         await flyway.MigrateAsync(settings with { SkipDefaultCallbacks = true }, Token);
         await flyway.InfoAsync(settings with { SkipDefaultCallbacks = true }, Token);
 
+        // Assert
         Assert.Equal("0", await CallbacksRunAsync(database));
     }
 
@@ -93,12 +99,15 @@ public sealed class CallbackTest : IDisposable
     [InlineData(true)]
     public async Task ResultCarriesWhatCallbacksWrite(bool docker)
     {
+        // Arrange
         AddFile("afterEachMigrate.sql", "SELECT 'a\u00e7\u00e3o' AS accented;\nDO $$ BEGIN RAISE WARNING 'careful'; END $$;");
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (executor, settings) = Arrange(docker, database);
 
+        // Act
         var migrate = await new FlywayClient(executor).MigrateAsync(settings, Token);
 
+        // Assert
         Assert.Contains(migrate.Log, entry => entry.Message.Contains("selected by afterMigrate"));
         Assert.Contains(migrate.Log, entry => entry.Message.Contains("noticed by afterMigrate"));
         Assert.Contains(migrate.Log, entry => entry.Message.Contains("a\u00e7\u00e3o"));
@@ -110,13 +119,16 @@ public sealed class CallbackTest : IDisposable
     [InlineData(true)]
     public async Task FailureCarriesWhatCallbacksWrote(bool docker)
     {
+        // Arrange
         AddFile("V2__broken.sql", "SELEC 1;");
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (executor, settings) = Arrange(docker, database);
 
+        // Act
         var exception = await Assert.ThrowsAsync<FlywayException>(
             () => new FlywayClient(executor).MigrateAsync(settings, Token));
 
+        // Assert
         Assert.Contains(exception.Log, entry => entry.Message.Contains("selected by beforeMigrate"));
         Assert.Equal(exception.Log, exception.PartialResult!.Log);
     }

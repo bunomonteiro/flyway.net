@@ -114,12 +114,15 @@ public sealed class ConfigurationFileTest : IDisposable
     [InlineData(true)]
     public async Task FlywayMigratesWithAGeneratedFile(bool docker)
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var client = Client(docker, database);
         var settings = SaveFile(docker, database);
 
+        // Act
         var migrate = await client.MigrateAsync(settings, Token);
 
+        // Assert
         Assert.Equal(2, migrate.MigrationsExecuted);
         // Flyway ignores unknown keys of an environment without a word, so look at their effect.
         Assert.Equal(
@@ -136,6 +139,7 @@ public sealed class ConfigurationFileTest : IDisposable
     [InlineData(true)]
     public async Task SettingsTakePrecedenceOverTheFile(bool docker)
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var client = Client(docker, database);
         var settings = SaveFile(docker, database) with
@@ -144,8 +148,10 @@ public sealed class ConfigurationFileTest : IDisposable
             Placeholders = new Dictionary<string, string> { ["table_name"] = "other" },
         };
 
+        // Act
         await client.MigrateAsync(settings, Token);
 
+        // Assert
         Assert.Equal(
             "from the settings",
             await _postgres.QueryAsync(database, "SELECT DISTINCT installed_by FROM app.history WHERE version = '1'", Token));
@@ -157,6 +163,7 @@ public sealed class ConfigurationFileTest : IDisposable
     [InlineData(true)]
     public async Task SettingsChooseTheEnvironment(bool docker)
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var client = Client(docker, database);
         var settings = SaveFile(docker, database) with { Environment = "second" };
@@ -165,8 +172,10 @@ public sealed class ConfigurationFileTest : IDisposable
         configuration.Environments["second"] = configuration.Environments["probe"] with { Schemas = ["elsewhere"] };
         configuration.Save(path);
 
+        // Act
         await client.MigrateAsync(settings, Token);
 
+        // Assert
         Assert.Equal("elsewhere.person", await _postgres.QueryAsync(database, "SELECT to_regclass('elsewhere.person')", Token));
     }
 

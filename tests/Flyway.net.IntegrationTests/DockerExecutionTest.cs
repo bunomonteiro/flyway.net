@@ -55,10 +55,13 @@ public sealed class DockerExecutionTest : IDisposable
     [Fact]
     public async Task MigratesWithTheSqlDirectory()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
 
+        // Act
         var result = await RunAsync(database, Options(Migrations("basic")), "migrate");
 
+        // Assert
         Assert.True(result.ExitCode == 0, result.StandardOutput + result.StandardError);
         var json = result.Json();
         Assert.Equal(2, json.GetProperty("migrationsExecuted").GetInt32());
@@ -68,10 +71,13 @@ public sealed class DockerExecutionTest : IDisposable
     [Fact]
     public async Task FlywayFailureKeepsTheExitCodeAndOutput()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
 
+        // Act
         var result = await RunAsync(database, Options(Migrations("broken")), "migrate");
 
+        // Assert
         Assert.Equal(1, result.ExitCode);
         Assert.Equal("FAILED_VERSIONED_MIGRATION", result.Json().GetProperty("error").GetProperty("errorCode").GetString());
     }
@@ -79,14 +85,17 @@ public sealed class DockerExecutionTest : IDisposable
     [Fact]
     public async Task UsesTheConfigurationOfAProjectDirectory()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "scripts"));
         AddFile("flyway.toml", "[flyway]\nlocations = [\"filesystem:scripts\"]\n");
         AddFile(Path.Combine("scripts", "V1__from_project.sql"), "SELECT 1;");
         var options = new DockerOptions { Network = _postgres.NetworkName, ProjectDirectory = _folder.FullName };
 
+        // Act
         var result = await RunAsync(database, options, "migrate");
 
+        // Assert
         Assert.True(result.ExitCode == 0, result.StandardOutput + result.StandardError);
         Assert.Equal(1, result.Json().GetProperty("migrationsExecuted").GetInt32());
     }
@@ -94,6 +103,7 @@ public sealed class DockerExecutionTest : IDisposable
     [Fact]
     public async Task ArgumentsAndPasswordArriveUnchanged()
     {
+        // Arrange
         // Includes what a local run on Windows cannot pass: the container has no code page limit.
         string[] values = ["a&b|c \"d\" 'e' %f% \\", "ação 日本 Ω 😀", "C:\\dir with space\\"];
         const string password = "p@ss \"w0rd\" & | ' ção 日本";
@@ -107,6 +117,7 @@ public sealed class DockerExecutionTest : IDisposable
             "CREATE TABLE received (position integer, value text);\n" + string.Concat(
                 values.Select((_, i) => $"INSERT INTO received VALUES ({i}, $v$#[p{i}]$v$);\n")));
 
+        // Act
         var result = await RunAsync(
             database.WithCredentials(role, password),
             Options(_folder.FullName),
@@ -114,6 +125,7 @@ public sealed class DockerExecutionTest : IDisposable
             values.Select((value, i) => $"-placeholders.p{i}={value}")
                 .Concat(["-placeholderPrefix=#[", "-placeholderSuffix=]"]));
 
+        // Assert
         Assert.True(result.ExitCode == 0, result.StandardOutput + result.StandardError);
         var received = await _postgres.QueryAsync(
             database, "SELECT encode(convert_to(value, 'UTF8'), 'hex') FROM received ORDER BY position", Token);
@@ -125,17 +137,21 @@ public sealed class DockerExecutionTest : IDisposable
     [Fact]
     public async Task UnknownNetworkIsADockerError()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var options = new DockerOptions { Network = $"missing-{Guid.NewGuid():N}" };
 
+        // Act
         var exception = await Assert.ThrowsAsync<DockerExecutionException>(() => RunAsync(database, options, "info"));
 
+        // Assert
         Assert.Equal(125, exception.ExitCode);
     }
 
     [Fact]
     public async Task CancellationLeavesNoContainer()
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         AddFile("V1__slow.sql", "SELECT pg_sleep(120);");
         var runner = new RecordingRunner();
@@ -157,8 +173,11 @@ public sealed class DockerExecutionTest : IDisposable
         }
 
         Assert.NotEqual(string.Empty, await ContainersAsync(runner.ContainerName!));
+
+        // Act
         cancellation.Cancel();
 
+        // Assert
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => migrate);
         Assert.Equal(string.Empty, await ContainersAsync(runner.ContainerName!));
     }

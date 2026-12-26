@@ -7,7 +7,14 @@ public class FlywaySettingsTest
     [Fact]
     public void NothingSetSendsNothing()
     {
-        Assert.Empty(new FlywaySettings().ToArguments());
+        // Arrange
+        var settings = new FlywaySettings();
+
+        // Act
+        var arguments = settings.ToArguments();
+
+        // Assert
+        Assert.Empty(arguments);
     }
 
     /// <summary>So that a property added without being sent does not go unnoticed.</summary>
@@ -19,13 +26,18 @@ public class FlywaySettingsTest
 
         foreach (var property in properties)
         {
+            // Arrange
             // JdbcProperties only goes along with an environment.
             var required = property.Name == nameof(FlywaySettings.JdbcProperties) ? "test" : null;
             var settings = new FlywaySettings { Environment = required };
             var before = required is null ? 0 : 1;
             property.SetValue(settings, Sample(property.PropertyType));
 
-            Assert.True(settings.ToArguments().Count == before + 1, $"{property.Name} is not sent.");
+            // Act
+            var arguments = settings.ToArguments();
+
+            // Assert
+            Assert.True(arguments.Count == before + 1, $"{property.Name} is not sent.");
         }
     }
 
@@ -41,7 +53,8 @@ public class FlywaySettingsTest
     [Fact]
     public void ValuesAreFormattedForFlyway()
     {
-        var arguments = new FlywaySettings
+        // Arrange
+        var settings = new FlywaySettings
         {
             CleanDisabled = false,
             ConnectRetries = 3,
@@ -51,8 +64,12 @@ public class FlywaySettingsTest
             Target = "latest",
             Table = string.Empty,
             Schemas = Array.Empty<string>(),
-        }.ToArguments();
+        };
 
+        // Act
+        var arguments = settings.ToArguments();
+
+        // Assert
         Assert.Equal(
             new[]
             {
@@ -65,21 +82,32 @@ public class FlywaySettingsTest
     [Fact]
     public void PasswordIsNeitherAnArgumentNorPrinted()
     {
+        // Arrange
         var settings = new FlywaySettings { Password = "s3cret" };
 
-        Assert.Empty(settings.ToArguments());
-        Assert.DoesNotContain("s3cret", settings.ToString());
+        // Act
+        var arguments = settings.ToArguments();
+        var printed = settings.ToString();
+
+        // Assert
+        Assert.Empty(arguments);
+        Assert.DoesNotContain("s3cret", printed);
     }
 
     [Fact]
     public void AdditionalParametersAreSent()
     {
+        // Arrange
         var settings = new FlywaySettings
         {
             AdditionalParameters = new Dictionary<string, string> { ["cherryPick"] = "1" },
         };
 
-        Assert.Equal(new[] { "-cherryPick=1" }, settings.ToArguments());
+        // Act
+        var arguments = settings.ToArguments();
+
+        // Assert
+        Assert.Equal(new[] { "-cherryPick=1" }, arguments);
     }
 
     [Theory]
@@ -91,6 +119,7 @@ public class FlywaySettingsTest
     [InlineData("")]
     public void AdditionalParametersCannotRepeatOrBeMalformed(string name)
     {
+        // Arrange
         var settings = new FlywaySettings
         {
             Url = "jdbc:x",
@@ -98,25 +127,44 @@ public class FlywaySettingsTest
             AdditionalParameters = new Dictionary<string, string> { [name] = "v" },
         };
 
+        // Act & Assert
         Assert.Throws<ArgumentException>(() => settings.ToArguments());
     }
 
     [Fact]
     public void JdbcPropertiesGoToTheEnvironmentInUse()
     {
-        var properties = new Dictionary<string, string> { ["ApplicationName"] = "x" };
+        // Arrange
+        var settings = new FlywaySettings
+        {
+            Environment = "test",
+            JdbcProperties = new Dictionary<string, string> { ["ApplicationName"] = "x" },
+        };
 
-        Assert.Equal(
-            new[] { "-environments.test.jdbcProperties.ApplicationName=x", "-environment=test" },
-            new FlywaySettings { Environment = "test", JdbcProperties = properties }.ToArguments());
-        Assert.Throws<ArgumentException>(() => new FlywaySettings { JdbcProperties = properties }.ToArguments());
+        // Act
+        var arguments = settings.ToArguments();
+
+        // Assert
+        Assert.Equal(new[] { "-environments.test.jdbcProperties.ApplicationName=x", "-environment=test" }, arguments);
+    }
+
+    [Fact]
+    public void JdbcPropertiesNeedAnEnvironment()
+    {
+        // Arrange
+        var settings = new FlywaySettings { JdbcProperties = new Dictionary<string, string> { ["ApplicationName"] = "x" } };
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => settings.ToArguments());
     }
 
     [Fact]
     public void CommaInAListIsRejected()
     {
+        // Arrange
         var settings = new FlywaySettings { Locations = new[] { "filesystem:a,b" } };
 
+        // Act & Assert
         Assert.Throws<ArgumentException>(() => settings.ToArguments());
     }
 }

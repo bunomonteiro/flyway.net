@@ -9,25 +9,44 @@ public class FlywayClientTest
     [Fact]
     public async Task SendsTheSettingsAndTheCommand()
     {
+        // Arrange
         var executor = new RecordingExecutor("{\"operation\": \"migrate\", \"success\": true}");
 
+        // Act
         var result = await new FlywayClient(executor).MigrateAsync(
             new FlywaySettings { User = "me", Password = "s3cret" }, Token);
 
+        // Assert
         Assert.True(result.Success);
         Assert.Equal(new[] { "-user=me", "-outputType=json", "-outputLogsInJson=true", "migrate" }, executor.Request!.Arguments);
         Assert.Equal("s3cret", executor.Request.Password);
     }
 
     [Fact]
-    public async Task ReadsVersionAndEngines()
+    public async Task ReadsTheVersion()
     {
-        var version = await new FlywayClient(new RecordingExecutor(Fixture("version"))).VersionAsync(Token);
-        var engines = await new FlywayClient(new RecordingExecutor(Fixture("list-engines"))).ListEnginesAsync(Token);
+        // Arrange
+        var client = new FlywayClient(new RecordingExecutor(Fixture("version")));
 
+        // Act
+        var version = await client.VersionAsync(Token);
+
+        // Assert
         Assert.Equal("13.15.0", version.FlywayVersion);
         Assert.Null(version.Edition);
         Assert.Contains(version.PluginVersions, plugin => plugin.Name == "DuckDB" && plugin.IsLicensed);
+    }
+
+    [Fact]
+    public async Task ReadsTheEngines()
+    {
+        // Arrange
+        var client = new FlywayClient(new RecordingExecutor(Fixture("list-engines")));
+
+        // Act
+        var engines = await client.ListEnginesAsync(Token);
+
+        // Assert
         Assert.Equal("13.15.0", engines.FlywayVersion);
         Assert.Contains(engines.Engines, engine => engine.Name == "PostgreSQL");
     }

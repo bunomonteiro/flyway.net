@@ -43,41 +43,163 @@ public sealed class ClientTest : IDisposable
         Locations = [$"filesystem:{Root(docker)}"],
     };
 
+    private async Task<(FlywayClient Client, FlywaySettings Settings, TestDatabase Database)> ArrangeAsync(bool docker)
+    {
+        var database = await _postgres.CreateDatabaseAsync(Token);
+
+        return (Client(docker), Settings(docker, database), database);
+    }
+
+    private async Task<(FlywayClient Client, FlywaySettings Settings, TestDatabase Database)> ArrangeMigratedAsync(bool docker)
+    {
+        var arranged = await ArrangeAsync(docker);
+        await arranged.Client.MigrateAsync(arranged.Settings, Token);
+
+        return arranged;
+    }
+
+    private void ChangeTheAppliedMigration() =>
+        AddFile("V1__create_person.sql", "CREATE TABLE person (id integer, name text);");
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CommandsSucceed(bool docker)
+    public async Task TestConnectionSucceeds(bool docker)
     {
-        var client = Client(docker);
-        var settings = Settings(docker, await _postgres.CreateDatabaseAsync(Token));
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
 
-        Assert.Single((await client.TestConnectionAsync(settings, Token)).SuccessfulConnections);
+        // Act
+        var result = await client.TestConnectionAsync(settings, Token);
 
-        var pending = await client.InfoAsync(settings, Token);
-        Assert.All(pending.Migrations, migration => Assert.Null(migration.InstalledOn));
-        Assert.Null(Assert.Single(pending.Migrations, m => m.Category == "Repeatable").Version);
+        // Assert
+        Assert.Single(result.SuccessfulConnections);
+    }
 
-        Assert.Equal(2, (await client.MigrateAsync(settings, Token)).MigrationsExecuted);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InfoListsPendingMigrations(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
 
-        var applied = await client.InfoAsync(settings, Token);
-        Assert.Equal("1", applied.SchemaVersion);
-        Assert.All(applied.Migrations, migration => Assert.NotNull(migration.InstalledOn));
+        // Act
+        var info = await client.InfoAsync(settings, Token);
 
-        Assert.True((await client.ValidateAsync(settings, Token)).ValidationSuccessful);
+        // Assert
+        Assert.All(info.Migrations, migration => Assert.Null(migration.InstalledOn));
+        Assert.Null(Assert.Single(info.Migrations, m => m.Category == "Repeatable").Version);
+    }
 
-        AddFile("V1__create_person.sql", "CREATE TABLE person (id integer, name text);");
-        var invalid = await client.ValidateAsync(settings, Token);
-        Assert.False(invalid.ValidationSuccessful);
-        Assert.Equal("CHECKSUM_MISMATCH", Assert.Single(invalid.InvalidMigrations).ErrorDetails!.ErrorCode);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MigrateAppliesEveryMigration(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
 
-        Assert.Single((await client.RepairAsync(settings, Token)).MigrationsAligned);
+        // Act
+        var result = await client.MigrateAsync(settings, Token);
 
-        var cleaned = await client.CleanAsync(settings with { CleanDisabled = false }, Token);
-        Assert.Equal(["public"], cleaned.SchemasCleaned);
+        // Assert
+        Assert.Equal(2, result.MigrationsExecuted);
+    }
 
-        var baseline = await client.BaselineAsync(settings with { BaselineVersion = "1.2" }, Token);
-        Assert.True(baseline.SuccessfullyBaselined);
-        Assert.Equal("1.2", baseline.BaselineVersion);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InfoShowsAppliedMigrations(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeMigratedAsync(docker);
+
+        // Act
+        var info = await client.InfoAsync(settings, Token);
+
+        // Assert
+        Assert.Equal("1", info.SchemaVersion);
+        Assert.All(info.Migrations, migration => Assert.NotNull(migration.InstalledOn));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ValidateAcceptsUnchangedMigrations(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeMigratedAsync(docker);
+
+        // Act
+        var result = await client.ValidateAsync(settings, Token);
+
+        // Assert
+        Assert.True(result.ValidationSuccessful);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ValidateReportsAChangedMigration(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeMigratedAsync(docker);
+        ChangeTheAppliedMigration();
+
+        // Act
+        var result = await client.ValidateAsync(settings, Token);
+
+        // Assert
+        Assert.False(result.ValidationSuccessful);
+        Assert.Equal("CHECKSUM_MISMATCH", Assert.Single(result.InvalidMigrations).ErrorDetails!.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepairAlignsAChangedMigration(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeMigratedAsync(docker);
+        ChangeTheAppliedMigration();
+
+        // Act
+        var result = await client.RepairAsync(settings, Token);
+
+        // Assert
+        Assert.Single(result.MigrationsAligned);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CleanEmptiesTheSchema(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeMigratedAsync(docker);
+
+        // Act
+        var result = await client.CleanAsync(settings with { CleanDisabled = false }, Token);
+
+        // Assert
+        Assert.Equal(["public"], result.SchemasCleaned);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BaselineRecordsTheVersion(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
+
+        // Act
+        var result = await client.BaselineAsync(settings with { BaselineVersion = "1.2" }, Token);
+
+        // Assert
+        Assert.True(result.SuccessfullyBaselined);
+        Assert.Equal("1.2", result.BaselineVersion);
     }
 
     [Theory]
@@ -85,11 +207,14 @@ public sealed class ClientTest : IDisposable
     [InlineData(true)]
     public async Task VersionAndEnginesNeedNoDatabase(bool docker)
     {
+        // Arrange
         var client = Client(docker);
 
+        // Act
         var version = await client.VersionAsync(Token);
         var engines = await client.ListEnginesAsync(Token);
 
+        // Assert
         Assert.Equal("13.15.0", version.FlywayVersion);
         Assert.Equal("13.15.0", engines.FlywayVersion);
         Assert.Contains(engines.Engines, engine => engine.Name == "PostgreSQL");
@@ -98,37 +223,110 @@ public sealed class ClientTest : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CommandsFail(bool docker)
+    public async Task FailedMigrationCarriesThePartialResult(bool docker)
     {
-        var client = Client(docker);
-        var database = await _postgres.CreateDatabaseAsync(Token);
-        var settings = Settings(docker, database);
-        var wrong = settings with { Password = "wrong" };
-        await client.MigrateAsync(settings, Token);
+        // Arrange
+        var (client, settings, _) = await ArrangeMigratedAsync(docker);
         AddFile("V2__broken.sql", "CREATE TABLE broken (;");
 
-        var migrate = await Fails(client.MigrateAsync(settings, Token));
-        Assert.Equal("FAILED_VERSIONED_MIGRATION", migrate.ErrorCode);
-        Assert.False(Assert.IsType<MigrateResult>(migrate.PartialResult).Success);
+        // Act
+        var exception = await Fails(client.MigrateAsync(settings, Token));
 
-        var baseline = await Fails(client.BaselineAsync(settings, Token));
-        Assert.Null(baseline.PartialResult);
+        // Assert
+        Assert.Equal("FAILED_VERSIONED_MIGRATION", exception.ErrorCode);
+        Assert.False(Assert.IsType<MigrateResult>(exception.PartialResult).Success);
+    }
 
-        // Clean is disabled unless asked otherwise, and leaves the database alone.
-        var clean = await Fails(client.CleanAsync(settings, Token));
-        Assert.Contains("cleanDisabled", clean.Message);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BaselineOfAMigratedSchemaFails(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeMigratedAsync(docker);
+
+        // Act
+        var exception = await Fails(client.BaselineAsync(settings, Token));
+
+        // Assert
+        Assert.Null(exception.PartialResult);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CleanIsDisabledByDefault(bool docker)
+    {
+        // Arrange
+        var (client, settings, database) = await ArrangeMigratedAsync(docker);
+
+        // Act
+        var exception = await Fails(client.CleanAsync(settings, Token));
+
+        // Assert
+        Assert.Contains("cleanDisabled", exception.Message);
         Assert.Equal("person", await _postgres.QueryAsync(database, "SELECT to_regclass('person')", Token));
+    }
 
-        Assert.Equal("28P01", (await Fails(client.InfoAsync(wrong, Token))).SqlState);
-        Assert.Equal("DB_CONNECTION", (await Fails(client.TestConnectionAsync(wrong, Token))).ErrorCode);
-        Assert.Equal("DB_CONNECTION", (await Fails(client.RepairAsync(wrong, Token))).ErrorCode);
-        Assert.Equal("DB_CONNECTION", (await Fails(client.ValidateAsync(wrong, Token))).ErrorCode);
+    [Theory]
+    [InlineData(false, "info")]
+    [InlineData(false, "testConnection")]
+    [InlineData(false, "repair")]
+    [InlineData(false, "validate")]
+    [InlineData(true, "info")]
+    [InlineData(true, "testConnection")]
+    [InlineData(true, "repair")]
+    [InlineData(true, "validate")]
+    public async Task WrongPasswordIsAConnectionError(bool docker, string command)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
+        var wrong = settings with { Password = "wrong" };
 
+        // Act
+        var exception = await Fails(command switch
+        {
+            "info" => client.InfoAsync(wrong, Token),
+            "testConnection" => client.TestConnectionAsync(wrong, Token),
+            "repair" => client.RepairAsync(wrong, Token),
+            _ => client.ValidateAsync(wrong, Token),
+        });
+
+        // Assert
+        Assert.Equal("DB_CONNECTION", exception.ErrorCode);
+        Assert.Equal("28P01", exception.SqlState);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnknownParameterFails(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
         var unknown = settings with { AdditionalParameters = new Dictionary<string, string> { ["foo"] = "bar" } };
-        Assert.Equal("CONFIGURATION", (await Fails(client.InfoAsync(unknown, Token))).ErrorCode);
 
+        // Act
+        var exception = await Fails(client.InfoAsync(unknown, Token));
+
+        // Assert
+        Assert.Equal("CONFIGURATION", exception.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PaidParameterNeedsTheRedgateEdition(bool docker)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
         var paid = settings with { AdditionalParameters = new Dictionary<string, string> { ["dryRunOutput"] = "x.sql" } };
-        Assert.True((await Fails(client.MigrateAsync(paid, Token))).RequiresRedgateEdition);
+
+        // Act
+        var exception = await Fails(client.MigrateAsync(paid, Token));
+
+        // Assert
+        Assert.True(exception.RequiresRedgateEdition);
     }
 
     /// <summary>Flyway rejects a parameter it does not know, so this proves that every name is right.</summary>
@@ -137,6 +335,7 @@ public sealed class ClientTest : IDisposable
     [InlineData(true)]
     public async Task FlywayAcceptsEverySetting(bool docker)
     {
+        // Arrange
         var client = Client(docker);
         var database = await _postgres.CreateDatabaseAsync(Token);
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "jars"));
@@ -187,28 +386,37 @@ public sealed class ClientTest : IDisposable
             OutputFile = docker ? "/tmp/flyway.log" : Path.Combine(_folder.FullName, "flyway.log"),
         };
 
+        // Act
         var migrate = await client.MigrateAsync(settings, Token);
 
+        // Assert
         Assert.Equal(3, migrate.MigrationsExecuted);
         Assert.Equal("flyway.net", await _postgres.QueryAsync(database, "SELECT name FROM seen", Token));
         Assert.Equal("someone", await _postgres.QueryAsync(
             database, "SELECT DISTINCT installed_by FROM history WHERE version = '1'", Token));
+    }
 
-        // These two need classes of the user, so the failure has to be about the class, not about the name.
-        foreach (var missing in new[]
+    /// <summary>These two need classes of the user, so a failure has to be about the class, not about the name.</summary>
+    [Theory]
+    [InlineData(false, "resolvers")]
+    [InlineData(false, "callbacks")]
+    [InlineData(true, "resolvers")]
+    [InlineData(true, "callbacks")]
+    public async Task FlywayKnowsTheSettingsThatNeedClasses(bool docker, string setting)
+    {
+        // Arrange
+        var (client, settings, _) = await ArrangeAsync(docker);
+        settings = setting == "resolvers"
+            ? settings with { Resolvers = ["com.example.Resolver"] }
+            : settings with { Callbacks = ["com.example.Callback"] };
+
+        // Act
+        var exception = await Record.ExceptionAsync(() => client.InfoAsync(settings, Token));
+
+        // Assert
+        if (exception is not null)
         {
-            settings with { Resolvers = ["com.example.Resolver"] },
-            settings with { Callbacks = ["com.example.Callback"] },
-        })
-        {
-            try
-            {
-                await client.InfoAsync(missing, Token);
-            }
-            catch (FlywayException exception)
-            {
-                Assert.DoesNotContain("Unknown", exception.Message);
-            }
+            Assert.DoesNotContain("Unknown", Assert.IsType<FlywayException>(exception).Message);
         }
     }
 

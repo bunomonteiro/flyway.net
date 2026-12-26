@@ -14,15 +14,21 @@ public class ClassPathTest
     [InlineData("flyway.cmd")]
     public void CoversTheScriptOfTheLocalInstallation(string name)
     {
+        // Arrange
         var script = Path.Combine(FlywayHome.Locate(), name);
         Assert.SkipUnless(File.Exists(script), $"This distribution has no '{name}' script.");
 
-        AssertCovers(File.ReadAllText(script));
+        // Act
+        var content = File.ReadAllText(script);
+
+        // Assert
+        AssertCovers(content);
     }
 
     [Fact]
     public async Task CoversTheScriptOfTheDockerImage()
     {
+        // Act
         var result = await new ProcessRunner().RunAsync(
             new ProcessRequest(
                 "docker",
@@ -31,6 +37,7 @@ public class ClassPathTest
                 null),
             TestContext.Current.CancellationToken);
 
+        // Assert
         Assert.True(result.ExitCode == 0, result.StandardError);
         AssertCovers(result.StandardOutput);
     }

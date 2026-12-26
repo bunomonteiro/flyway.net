@@ -73,13 +73,16 @@ public sealed class HistoryTest : IDisposable
     [InlineData(true)]
     public async Task MigrateAndInfoMatchTheSchemaHistoryTable(bool docker)
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (flyway, settings) = Arrange(docker, database);
         var before = DateTimeOffset.UtcNow.AddMinutes(-5);
 
+        // Act
         var migrate = await flyway.MigrateAsync(settings, Token);
         var info = await flyway.InfoAsync(settings, Token);
 
+        // Assert
         var table = await TableAsync(database);
         Assert.Equal(3, table.Length);
         Assert.Equal(table, info.Migrations.Select(Row));
@@ -95,13 +98,16 @@ public sealed class HistoryTest : IDisposable
     [InlineData(true)]
     public async Task HistoryOfADeletedScriptIsStillReported(bool docker)
     {
+        // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (flyway, settings) = Arrange(docker, database);
         await flyway.MigrateAsync(settings, Token);
         File.Delete(Path.Combine(_folder.FullName, "V001.01__create_table.sql"));
 
+        // Act
         var info = await flyway.InfoAsync(settings, Token);
 
+        // Assert
         var missing = info.Migrations[0];
         TestContext.Current.TestOutputHelper!.WriteLine($"{missing.State} [{missing.Filepath}] {missing.InstalledBy}");
         Assert.Equal(3, info.Migrations.Count);
