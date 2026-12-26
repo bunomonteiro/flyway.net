@@ -1,0 +1,22 @@
+{
+  "allErrorMessages" : "Migration checksum mismatch for migration version 1\n-> Applied to database : 1201944598\n-> Resolved locally    : -1558760121\nEither revert the changes to the migration, or run repair to update the schema history.",
+  "database" : "probe",
+  "errorDetails" : {
+    "errorCode" : "VALIDATE_ERROR",
+    "errorMessage" : "Migrations have failed validation"
+  },
+  "flywayVersion" : "13.15.0",
+  "invalidMigrations" : [ {
+    "description" : "create person",
+    "errorDetails" : {
+      "errorCode" : "CHECKSUM_MISMATCH",
+      "errorMessage" : "Migration checksum mismatch for migration version 1\n-> Applied to database : 1201944598\n-> Resolved locally    : -1558760121\nEither revert the changes to the migration, or run repair to update the schema history."
+    },
+    "filepath" : "/flyway/sql/V1__create_person.sql",
+    "version" : "1"
+  } ],
+  "operation" : "validate",
+  "validateCount" : 0,
+  "validationSuccessful" : false,
+  "warnings" : [ ]
+}

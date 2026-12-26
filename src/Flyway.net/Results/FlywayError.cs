@@ -1,0 +1,22 @@
+namespace Flyway.net.Results;
+
+/// <summary>The <c>error</c> object Flyway writes when a command fails.</summary>
+public sealed record FlywayError
+{
+    /// <summary>For example <c>DB_CONNECTION</c>, <c>VALIDATE_ERROR</c> or just <c>ERROR</c>.</summary>
+    public string? ErrorCode { get; init; }
+
+    public string? SubErrorCode { get; init; }
+
+    public string? Message { get; init; }
+
+    public string? SqlState { get; init; }
+
+    public int? SqlErrorCode { get; init; }
+
+    /// <summary>Line of the script that failed.</summary>
+    public int? LineNumber { get; init; }
+
+    /// <summary>Script that failed, as Flyway sees it: in Docker, a path inside the container.</summary>
+    public string? Path { get; init; }
+}

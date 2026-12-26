@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "errorCode" : "ERROR",
+    "message" : "Unable to execute clean as it has been disabled with the 'flyway.cleanDisabled' property.",
+    "cause" : null
+  }
+}

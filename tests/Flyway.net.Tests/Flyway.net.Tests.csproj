@@ -4,4 +4,8 @@
     <ProjectReference Include="../../src/Flyway.net/Flyway.net.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

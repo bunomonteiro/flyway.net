@@ -1,0 +1,33 @@
+using Flyway.net.Execution;
+using Flyway.net.Results;
+
+namespace Flyway.net.Tests.Execution;
+
+public class FlywayCommandRunnerTest
+{
+    [Fact]
+    public async Task AsksForJsonOnceAndPutsTheCommandLast()
+    {
+        var executor = new RecordingExecutor();
+
+        await new FlywayCommandRunner(executor).RunAsync<TestConnectionResult>(
+            "testConnection",
+            new[] { "-url=x", "-OUTPUTTYPE=text" },
+            "s3cret",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { "-url=x", "-outputType=json", "testConnection" }, executor.Request!.Arguments);
+        Assert.Equal("s3cret", executor.Request.Password);
+    }
+
+    private sealed class RecordingExecutor : IFlywayExecutor
+    {
+        public FlywayExecutionRequest? Request { get; private set; }
+
+        public Task<FlywayExecutionResult> ExecuteAsync(FlywayExecutionRequest request, CancellationToken cancellationToken = default)
+        {
+            Request = request;
+            return Task.FromResult(new FlywayExecutionResult(0, "{\"successfulConnections\": []}", string.Empty));
+        }
+    }
+}

@@ -40,12 +40,6 @@ public static class FlywayCli
         arguments.AddRange(extraArguments);
         arguments.Add(command);
 
-        // Keeps the FLYWAY_* variables of the machine out of the tests.
-        var environment = Environment.GetEnvironmentVariables().Keys
-            .Cast<string>()
-            .Where(name => name.StartsWith("FLYWAY_", StringComparison.OrdinalIgnoreCase) && name != "FLYWAY_JAVA_CMD")
-            .ToDictionary(name => name, _ => (string?)null);
-
         var workingDirectory = Directory.CreateDirectory(
             Path.Combine(Path.GetTempPath(), $"flyway-net-{Guid.NewGuid():N}"));
 
@@ -60,7 +54,7 @@ public static class FlywayCli
                 new FlywayExecutionRequest(arguments)
                 {
                     Password = database.Password,
-                    EnvironmentVariables = environment,
+                    EnvironmentVariables = IsolatedEnvironment(),
                 },
                 cancellationToken);
         }
@@ -69,6 +63,13 @@ public static class FlywayCli
             workingDirectory.Delete(recursive: true);
         }
     }
+
+    /// <summary>Keeps the FLYWAY_* variables of the machine out of the tests.</summary>
+    public static Dictionary<string, string?> IsolatedEnvironment() =>
+        Environment.GetEnvironmentVariables().Keys
+            .Cast<string>()
+            .Where(name => name.StartsWith("FLYWAY_", StringComparison.OrdinalIgnoreCase) && name != "FLYWAY_JAVA_CMD")
+            .ToDictionary(name => name, _ => (string?)null);
 
     public static JsonElement Json(this FlywayExecutionResult result)
     {

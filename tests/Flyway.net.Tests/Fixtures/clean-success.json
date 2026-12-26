@@ -1,0 +1,8 @@
+{
+  "database" : "probe",
+  "flywayVersion" : "13.15.0",
+  "operation" : "clean",
+  "schemasCleaned" : [ "public" ],
+  "schemasDropped" : [ ],
+  "warnings" : [ ]
+}

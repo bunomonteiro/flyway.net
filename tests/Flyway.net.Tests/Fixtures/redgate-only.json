@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "errorCode" : "ERROR",
+    "message" : "Upgrade required: undo is not supported by Community.\nIf you would like to start a free Enterprise trial, please run auth -startEnterpriseTrial -IAgreeToTheEula.\nCheck the licensing documentation for information on how to license Flyway: https://help.red-gate.com/help/flyway-cli13/help_15.aspx?topic=getting-started-with-flyway/system-requirements/licensing",
+    "cause" : null
+  }
+}

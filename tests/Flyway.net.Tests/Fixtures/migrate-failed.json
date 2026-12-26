@@ -1,0 +1,35 @@
+{
+  "database" : "probe",
+  "databaseType" : "PostgreSQL",
+  "environment" : "default",
+  "error" : {
+    "errorCode" : "FAILED_VERSIONED_MIGRATION",
+    "sqlState" : "42601",
+    "sqlErrorCode" : 0,
+    "message" : "Failed to execute script V2__broken.sql\n---------------------------------------\nSQL State  : 42601\nError Code : 0\nMessage    : ERROR: syntax error at or near \";\"\n  Position: 21\nLocation   : /flyway/sql/V2__broken.sql (/flyway/sql/V2__broken.sql)\nLine       : 1\nStatement  : Run Flyway with -X option to see the actual statement causing the problem\n",
+    "lineNumber" : 1,
+    "path" : "/flyway/sql/V2__broken.sql",
+    "cause" : {
+      "message" : "Failed to execute script V2__broken.sql\n---------------------------------------\nSQL State  : 42601\nError Code : 0\nMessage    : ERROR: syntax error at or near \";\"\n  Position: 21\nLocation   : /flyway/sql/V2__broken.sql (/flyway/sql/V2__broken.sql)\nLine       : 1\nStatement  : Run Flyway with -X option to see the actual statement causing the problem\n",
+      "stackTrace" : "...",
+      "cause" : {
+        "message" : "ERROR: syntax error at or near \";\"\n  Position: 21",
+        "stackTrace" : "...",
+        "cause" : null
+      }
+    }
+  },
+  "exception" : "Failed to execute script V2__broken.sql\n---------------------------------------\nSQL State  : 42601\nError Code : 0\nMessage    : ERROR: syntax error at or near \";\"\n  Position: 21\nLocation   : /flyway/sql/V2__broken.sql (/flyway/sql/V2__broken.sql)\nLine       : 1\nStatement  : Run Flyway with -X option to see the actual statement causing the problem\n",
+  "flywayVersion" : "13.15.0",
+  "initialSchemaVersion" : "1",
+  "licenseFailed" : false,
+  "migrations" : [ ],
+  "migrationsExecuted" : 0,
+  "operation" : "migrate",
+  "schemaName" : "",
+  "success" : false,
+  "targetSchemaVersion" : null,
+  "timestamp" : "2026-12-26T13:55:47.158712234Z",
+  "totalMigrationTime" : 0,
+  "warnings" : [ ]
+}

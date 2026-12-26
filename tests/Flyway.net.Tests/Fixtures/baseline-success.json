@@ -1,0 +1,8 @@
+{
+  "baselineVersion" : "1",
+  "database" : "probe",
+  "flywayVersion" : "13.15.0",
+  "operation" : "baseline",
+  "successfullyBaselined" : true,
+  "warnings" : [ ]
+}

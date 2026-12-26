@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "errorCode" : "CONFIGURATION",
+    "message" : "Failed to configure parameters:\n\tUnknown: 'flyway.foo'. Check the parameter spelling and ensure Flyway is up to date.\n",
+    "cause" : null
+  }
+}
