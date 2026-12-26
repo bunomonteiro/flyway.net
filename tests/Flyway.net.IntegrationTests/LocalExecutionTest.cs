@@ -32,17 +32,13 @@ public sealed class LocalExecutionTest : IDisposable
     private readonly PostgresFixture _postgres;
 
     // Space, ampersand and accents in the path of the migrations.
-    private readonly DirectoryInfo _migrations = Directory.CreateDirectory(
-        Path.Combine(Path.GetTempPath(), $"migrações & testes {Guid.NewGuid():N}"));
+    private readonly TestFolder _migrations = new("migrações & testes ");
 
     public LocalExecutionTest(PostgresFixture postgres) => _postgres = postgres;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => _migrations.Delete(recursive: true);
-
-    private void AddMigration(string name, string sql) =>
-        File.WriteAllText(Path.Combine(_migrations.FullName, name), sql, new UTF8Encoding(false));
+    public void Dispose() => _migrations.Dispose();
 
     [Fact]
     public async Task ArgumentsArriveUnchanged()
@@ -57,7 +53,7 @@ public sealed class LocalExecutionTest : IDisposable
             sql.Append($"INSERT INTO received VALUES ({i}, $v$#[p{i}]$v$);\n");
         }
 
-        AddMigration("V1__values.sql", sql.ToString());
+        _migrations.AddFile("V1__values.sql", sql.ToString());
 
         // Act
         var result = await FlywayCli.RunAsync(
@@ -88,7 +84,7 @@ public sealed class LocalExecutionTest : IDisposable
     {
         // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
-        AddMigration("V1__criação.sql", "SELECT 1;");
+        _migrations.AddFile("V1__criação.sql", "SELECT 1;");
 
         // Act
         var result = await FlywayCli.RunAsync(database, "info", _migrations.FullName, [], processRunner: null, Token);
@@ -104,7 +100,7 @@ public sealed class LocalExecutionTest : IDisposable
     {
         // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
-        AddMigration("V1__value.sql", "CREATE TABLE received AS SELECT '${value}' AS value;");
+        _migrations.AddFile("V1__value.sql", "CREATE TABLE received AS SELECT '${value}' AS value;");
         var environment = FlywayCli.IsolatedEnvironment();
         environment["LANG"] = environment["LC_ALL"] = environment["LC_CTYPE"] = null;
         var executor = new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate()));
@@ -153,14 +149,14 @@ public sealed class LocalExecutionTest : IDisposable
     {
         // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
-        AddMigration("V1__slow.sql", "SELECT pg_sleep(120);");
+        _migrations.AddFile("V1__slow.sql", "SELECT pg_sleep(120);");
         var processId = 0;
         var runner = new ProcessRunner { Started = id => processId = id };
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
         var migrate = FlywayCli.RunAsync(database, "migrate", _migrations.FullName, [], runner, cancellation.Token);
 
-        await WaitForSleepingMigrationAsync(database, migrate);
+        await _postgres.WaitForSleepingMigrationAsync(database, migrate, Token);
 
         // Act
         var stopwatch = Stopwatch.StartNew();
@@ -171,21 +167,6 @@ public sealed class LocalExecutionTest : IDisposable
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(30), $"Took {stopwatch.Elapsed}.");
         Assert.NotEqual(0, processId);
         Assert.False(IsRunning(processId), "Java is still running.");
-    }
-
-    private async Task WaitForSleepingMigrationAsync(TestDatabase database, Task migrate)
-    {
-        var timeout = Stopwatch.StartNew();
-
-        while (await _postgres.QueryAsync(
-            database,
-            "SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND datname = current_database()",
-            Token) == "0")
-        {
-            Assert.False(migrate.IsCompleted, "Flyway finished before reaching the slow migration.");
-            Assert.True(timeout.Elapsed < TimeSpan.FromMinutes(1), "The slow migration never started.");
-            await Task.Delay(200, Token);
-        }
     }
 
     private static bool IsRunning(int processId)

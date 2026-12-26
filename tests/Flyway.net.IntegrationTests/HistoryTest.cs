@@ -1,7 +1,5 @@
 using System.Globalization;
 using Flyway.net.Execution;
-using Flyway.net.Execution.Docker;
-using Flyway.net.Execution.Local;
 using Flyway.net.IntegrationTests.Infrastructure;
 using Flyway.net.Results;
 
@@ -15,38 +13,23 @@ namespace Flyway.net.IntegrationTests;
 public sealed class HistoryTest : IDisposable
 {
     private readonly PostgresFixture _postgres;
-    private readonly DirectoryInfo _folder = Directory.CreateDirectory(
-        Path.Combine(Path.GetTempPath(), $"flyway-net-history-{Guid.NewGuid():N}"));
+    private readonly TestFolder _folder = new("flyway-net-history-");
 
     public HistoryTest(PostgresFixture postgres)
     {
         _postgres = postgres;
-        AddFile("V001.01__create_table.sql", "CREATE TABLE t (i integer);");
-        AddFile("V001.02__add_row.sql", "INSERT INTO t VALUES (1);");
-        AddFile("R__view.sql", "CREATE OR REPLACE VIEW v AS SELECT i FROM t;");
+        _folder.AddFile("V001.01__create_table.sql", "CREATE TABLE t (i integer);");
+        _folder.AddFile("V001.02__add_row.sql", "INSERT INTO t VALUES (1);");
+        _folder.AddFile("R__view.sql", "CREATE OR REPLACE VIEW v AS SELECT i FROM t;");
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => _folder.Delete(recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private void AddFile(string name, string content) => File.WriteAllText(Path.Combine(_folder.FullName, name), content);
-
-    private (FlywayClient Flyway, FlywaySettings Settings) Arrange(bool docker, TestDatabase database)
-    {
-        IFlywayExecutor executor = docker
-            ? new DockerFlywayExecutor(new DockerOptions { Network = _postgres.NetworkName, SqlDirectory = _folder.FullName })
-            : new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate())) { WorkingDirectory = _folder.FullName };
-
-        return (new FlywayClient(executor), new FlywaySettings
-        {
-            // The environment of the local conf/flyway.toml is replaced by these.
-            Url = docker ? database.NetworkJdbcUrl : database.JdbcUrl,
-            User = database.User,
-            Password = database.Password,
-            Locations = [$"filesystem:{(docker ? "/flyway/sql" : _folder.FullName)}"],
-        });
-    }
+    // The environment of the local conf/flyway.toml is replaced by these settings.
+    private (FlywayClient Flyway, FlywaySettings Settings) Arrange(bool docker, TestDatabase database) =>
+        (new FlywayClient(TestExecutor.Create(_postgres, _folder, docker)), _folder.Settings(docker, database));
 
     /// <summary>version|description|type|script|installed_by|execution_time|success</summary>
     private async Task<string[]> TableAsync(TestDatabase database) => (await _postgres.QueryAsync(
@@ -109,7 +92,6 @@ public sealed class HistoryTest : IDisposable
 
         // Assert
         var missing = info.Migrations[0];
-        TestContext.Current.TestOutputHelper!.WriteLine($"{missing.State} [{missing.Filepath}] {missing.InstalledBy}");
         Assert.Equal(3, info.Migrations.Count);
         Assert.Equal("001.01", missing.Version);
         Assert.Equal("Missing", missing.State);

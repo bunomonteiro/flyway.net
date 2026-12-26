@@ -35,11 +35,30 @@ public class FlywayOutputParserTest
         Assert.Equal("Pending", versioned.State);
         Assert.Null(versioned.InstalledOn);
         Assert.Null(versioned.InstalledBy);
+        Assert.False(versioned.Undoable);
 
         var repeatable = info.Migrations[1];
         Assert.Equal("Repeatable", repeatable.Category);
         Assert.Null(repeatable.Version);
         Assert.Null(repeatable.Undoable);
+    }
+
+    // Only the paid editions undo, so "Yes" is not in the captured outputs.
+    [Theory]
+    [InlineData("Yes", true)]
+    [InlineData("No", false)]
+    [InlineData("", null)]
+    [InlineData("Maybe", null)]
+    public void UndoableIsReadAsYesNoOrUnknown(string written, bool? expected)
+    {
+        // Arrange
+        var output = $$"""{"operation":"info","migrations":[{"undoable":"{{written}}"}]}""";
+
+        // Act
+        var info = FlywayOutputParser.Parse<InfoResult>(new FlywayExecutionResult(0, output, string.Empty));
+
+        // Assert
+        Assert.Equal(expected, Assert.Single(info.Migrations).Undoable);
     }
 
     [Fact]

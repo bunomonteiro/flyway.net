@@ -1,6 +1,4 @@
 using Flyway.net.Execution;
-using Flyway.net.Execution.Docker;
-using Flyway.net.Execution.Local;
 using Flyway.net.IntegrationTests.Infrastructure;
 using Flyway.net.Results;
 
@@ -11,17 +9,16 @@ namespace Flyway.net.IntegrationTests;
 public sealed class CallbackTest : IDisposable
 {
     private readonly PostgresFixture _postgres;
-    private readonly DirectoryInfo _folder = Directory.CreateDirectory(
-        Path.Combine(Path.GetTempPath(), $"flyway-net-callbacks-{Guid.NewGuid():N}"));
+    private readonly TestFolder _folder = new("flyway-net-callbacks-");
 
     public CallbackTest(PostgresFixture postgres)
     {
         _postgres = postgres;
-        AddFile("V1__table.sql", "CREATE TABLE t (i integer); SELECT 42 AS from_migration;");
+        _folder.AddFile("V1__table.sql", "CREATE TABLE t (i integer); SELECT 42 AS from_migration;");
 
         foreach (var callback in new[] { "beforeMigrate", "afterMigrate", "beforeInfo" })
         {
-            AddFile(
+            _folder.AddFile(
                 $"{callback}.sql",
                 $"CREATE TABLE IF NOT EXISTS ran_{callback} (i integer);\n" +
                 $"SELECT 'selected by {callback}' AS callback_column, '+--| {{' AS looks_like_a_table;\n" +
@@ -31,27 +28,10 @@ public sealed class CallbackTest : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => _folder.Delete(recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private void AddFile(string name, string content) => File.WriteAllText(Path.Combine(_folder.FullName, name), content);
-
-    private (IFlywayExecutor Executor, FlywaySettings Settings) Arrange(bool docker, TestDatabase database)
-    {
-        IFlywayExecutor executor = docker
-            ? new DockerFlywayExecutor(new DockerOptions { Network = _postgres.NetworkName, SqlDirectory = _folder.FullName })
-            : new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate())) { WorkingDirectory = _folder.FullName };
-        var environment = docker ? new Dictionary<string, string?>() : FlywayCli.IsolatedEnvironment();
-
-        var settings = new FlywaySettings
-        {
-            Url = docker ? database.NetworkJdbcUrl : database.JdbcUrl,
-            User = database.User,
-            Password = database.Password,
-            Locations = [$"filesystem:{(docker ? "/flyway/sql" : _folder.FullName)}"],
-        };
-
-        return (new WithEnvironment(executor, environment), settings);
-    }
+    private (IFlywayExecutor Executor, FlywaySettings Settings) Arrange(bool docker, TestDatabase database) =>
+        (TestExecutor.Create(_postgres, _folder, docker), _folder.Settings(docker, database));
 
     private Task<string> CallbacksRunAsync(TestDatabase database) => _postgres.QueryAsync(
         database, "SELECT count(*) FROM pg_tables WHERE tablename LIKE 'ran\\_%'", Token);
@@ -100,7 +80,7 @@ public sealed class CallbackTest : IDisposable
     public async Task ResultCarriesWhatCallbacksWrite(bool docker)
     {
         // Arrange
-        AddFile("afterEachMigrate.sql", "SELECT 'a\u00e7\u00e3o' AS accented;\nDO $$ BEGIN RAISE WARNING 'careful'; END $$;");
+        _folder.AddFile("afterEachMigrate.sql", "SELECT 'a\u00e7\u00e3o' AS accented;\nDO $$ BEGIN RAISE WARNING 'careful'; END $$;");
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (executor, settings) = Arrange(docker, database);
 
@@ -120,7 +100,7 @@ public sealed class CallbackTest : IDisposable
     public async Task FailureCarriesWhatCallbacksWrote(bool docker)
     {
         // Arrange
-        AddFile("V2__broken.sql", "SELEC 1;");
+        _folder.AddFile("V2__broken.sql", "SELEC 1;");
         var database = await _postgres.CreateDatabaseAsync(Token);
         var (executor, settings) = Arrange(docker, database);
 
@@ -133,15 +113,4 @@ public sealed class CallbackTest : IDisposable
         Assert.Equal(exception.Log, exception.PartialResult!.Log);
     }
 
-    private sealed class WithEnvironment(IFlywayExecutor executor, Dictionary<string, string?> environment) : IFlywayExecutor
-    {
-        public Task<FlywayExecutionResult> ExecuteAsync(FlywayExecutionRequest request, CancellationToken cancellationToken = default) =>
-            executor.ExecuteAsync(
-                new FlywayExecutionRequest(request.Arguments)
-                {
-                    Password = request.Password,
-                    EnvironmentVariables = environment,
-                },
-                cancellationToken);
-    }
 }

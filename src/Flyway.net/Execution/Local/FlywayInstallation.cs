@@ -15,7 +15,8 @@ public sealed class FlywayInstallation
     // A folder that does not exist is ignored by Java.
     internal static readonly string[] ClassPathFolders =
     {
-        "lib", "lib/plugins", "lib/aad", "lib/mcp", "lib/agents", "lib/oracle_wallet", "lib/flyway", "lib/netty", "lib/opentelemetry",
+        "lib", "lib/plugins", "lib/aad", "lib/mcp", "lib/agents", "lib/oracle_wallet",
+        "lib/flyway", "lib/netty", "lib/opentelemetry",
         "drivers", "drivers/aws", "drivers/cassandra", "drivers/couchbase", "drivers/mongo",
     };
 

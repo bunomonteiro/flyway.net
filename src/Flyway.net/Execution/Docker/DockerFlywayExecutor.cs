@@ -40,14 +40,10 @@ public sealed class DockerFlywayExecutor : IFlywayExecutor
         cancellationToken.ThrowIfCancellationRequested();
 
         var container = $"flyway-net-{Guid.NewGuid():N}";
-        var environment = request.EnvironmentVariables
+        // A null value only means something for a local run: the container inherits nothing.
+        var environment = request.EnvironmentWithPassword()
             .Where(pair => pair.Value is not null)
             .ToDictionary(pair => pair.Key, pair => pair.Value);
-
-        if (request.Password is not null)
-        {
-            environment[FlywayExecutionRequest.PasswordVariable] = request.Password;
-        }
 
         var run = new ProcessRequest(
             _options.DockerCommand,

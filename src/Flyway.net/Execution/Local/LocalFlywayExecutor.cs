@@ -46,12 +46,7 @@ public sealed class LocalFlywayExecutor : IFlywayExecutor
             }
         }
 
-        var environment = request.EnvironmentVariables.ToDictionary(pair => pair.Key, pair => pair.Value);
-
-        if (request.Password is not null)
-        {
-            environment[FlywayExecutionRequest.PasswordVariable] = request.Password;
-        }
+        var environment = request.EnvironmentWithPassword();
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
         {

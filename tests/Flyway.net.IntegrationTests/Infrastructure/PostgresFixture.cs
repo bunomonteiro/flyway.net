@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Networks;
 using Testcontainers.PostgreSql;
@@ -58,6 +59,22 @@ public sealed class PostgresFixture : IAsyncLifetime
         return result.ExitCode == 0
             ? result.Stdout.Trim()
             : throw new InvalidOperationException($"Query failed: {result.Stderr}");
+    }
+
+    /// <summary>Waits until a migration of the run is sleeping in the database, so that it can be cancelled.</summary>
+    public async Task WaitForSleepingMigrationAsync(TestDatabase database, Task migrate, CancellationToken cancellationToken)
+    {
+        var timeout = Stopwatch.StartNew();
+
+        while (await QueryAsync(
+            database,
+            "SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND datname = current_database()",
+            cancellationToken) == "0")
+        {
+            Assert.False(migrate.IsCompleted, "Flyway finished before reaching the slow migration.");
+            Assert.True(timeout.Elapsed < TimeSpan.FromMinutes(1), "The slow migration never started.");
+            await Task.Delay(200, cancellationToken);
+        }
     }
 }
 

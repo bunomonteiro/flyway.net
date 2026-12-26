@@ -1,6 +1,4 @@
 using Flyway.net.Execution;
-using Flyway.net.Execution.Docker;
-using Flyway.net.Execution.Local;
 using Flyway.net.IntegrationTests.Infrastructure;
 using Flyway.net.Results;
 
@@ -11,43 +9,26 @@ namespace Flyway.net.IntegrationTests;
 public sealed class ClientTest : IDisposable
 {
     private readonly PostgresFixture _postgres;
-    private readonly DirectoryInfo _folder = Directory.CreateDirectory(
-        Path.Combine(Path.GetTempPath(), $"flyway-net-client-{Guid.NewGuid():N}"));
+    private readonly TestFolder _folder = new("flyway-net-client-");
 
     public ClientTest(PostgresFixture postgres)
     {
         _postgres = postgres;
-        AddFile("V1__create_person.sql", "CREATE TABLE person (id integer);");
-        AddFile("R__person_ids.sql", "CREATE OR REPLACE VIEW person_ids AS SELECT id FROM person;");
+        _folder.AddFile("V1__create_person.sql", "CREATE TABLE person (id integer);");
+        _folder.AddFile("R__person_ids.sql", "CREATE OR REPLACE VIEW person_ids AS SELECT id FROM person;");
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => _folder.Delete(recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private void AddFile(string name, string content) => File.WriteAllText(Path.Combine(_folder.FullName, name), content);
-
-    private FlywayClient Client(bool docker) => new(docker
-        ? new DockerFlywayExecutor(new DockerOptions { Network = _postgres.NetworkName, SqlDirectory = _folder.FullName })
-        : new IsolatedExecutor(
-            new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate())) { WorkingDirectory = _folder.FullName }));
-
-    /// <summary>The folder of the test, as Flyway sees it.</summary>
-    private string Root(bool docker) => docker ? "/flyway/sql" : _folder.FullName;
-
-    private FlywaySettings Settings(bool docker, TestDatabase database) => new()
-    {
-        Url = docker ? database.NetworkJdbcUrl : database.JdbcUrl,
-        User = database.User,
-        Password = database.Password,
-        Locations = [$"filesystem:{Root(docker)}"],
-    };
+    private FlywayClient Client(bool docker) => new(TestExecutor.Create(_postgres, _folder, docker));
 
     private async Task<(FlywayClient Client, FlywaySettings Settings, TestDatabase Database)> ArrangeAsync(bool docker)
     {
         var database = await _postgres.CreateDatabaseAsync(Token);
 
-        return (Client(docker), Settings(docker, database), database);
+        return (Client(docker), _folder.Settings(docker, database), database);
     }
 
     private async Task<(FlywayClient Client, FlywaySettings Settings, TestDatabase Database)> ArrangeMigratedAsync(bool docker)
@@ -59,7 +40,7 @@ public sealed class ClientTest : IDisposable
     }
 
     private void ChangeTheAppliedMigration() =>
-        AddFile("V1__create_person.sql", "CREATE TABLE person (id integer, name text);");
+        _folder.AddFile("V1__create_person.sql", "CREATE TABLE person (id integer, name text);");
 
     [Theory]
     [InlineData(false)]
@@ -227,7 +208,7 @@ public sealed class ClientTest : IDisposable
     {
         // Arrange
         var (client, settings, _) = await ArrangeMigratedAsync(docker);
-        AddFile("V2__broken.sql", "CREATE TABLE broken (;");
+        _folder.AddFile("V2__broken.sql", "CREATE TABLE broken (;");
 
         // Act
         var exception = await Fails(client.MigrateAsync(settings, Token));
@@ -339,9 +320,9 @@ public sealed class ClientTest : IDisposable
         var client = Client(docker);
         var database = await _postgres.CreateDatabaseAsync(Token);
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "jars"));
-        AddFile("extra.toml", "[flyway]\n");
-        AddFile("V2__application_name.sql", "CREATE TABLE seen AS SELECT current_setting('application_name') AS name;");
-        var settings = Settings(docker, database) with
+        _folder.AddFile("extra.toml", "[flyway]\n");
+        _folder.AddFile("V2__application_name.sql", "CREATE TABLE seen AS SELECT current_setting('application_name') AS name;");
+        var settings = _folder.Settings(docker, database) with
         {
             Driver = "org.postgresql.Driver",
             ConnectRetries = 1,
@@ -350,7 +331,7 @@ public sealed class ClientTest : IDisposable
             Table = "history",
             CreateSchemas = true,
             FailOnMissingLocations = true,
-            JarDirs = [$"{Root(docker)}/jars"],
+            JarDirs = [$"{_folder.PathSeenBy(docker)}/jars"],
             SkipDefaultResolvers = false,
             SkipDefaultCallbacks = false,
             SqlMigrationPrefix = "V",
@@ -381,7 +362,7 @@ public sealed class ClientTest : IDisposable
             BaselineVersion = "1",
             BaselineDescription = "base",
             BaselineOnMigrate = false,
-            ConfigFiles = [$"{Root(docker)}/extra.toml"],
+            ConfigFiles = [$"{_folder.PathSeenBy(docker)}/extra.toml"],
             ConfigFileEncoding = "UTF-8",
             OutputFile = docker ? "/tmp/flyway.log" : Path.Combine(_folder.FullName, "flyway.log"),
         };
@@ -422,16 +403,4 @@ public sealed class ClientTest : IDisposable
 
     private static Task<FlywayException> Fails(Task command) => Assert.ThrowsAsync<FlywayException>(() => command);
 
-    /// <summary>Keeps the FLYWAY_* variables of the machine out of the local runs.</summary>
-    private sealed class IsolatedExecutor(IFlywayExecutor executor) : IFlywayExecutor
-    {
-        public Task<FlywayExecutionResult> ExecuteAsync(FlywayExecutionRequest request, CancellationToken cancellationToken = default) =>
-            executor.ExecuteAsync(
-                new FlywayExecutionRequest(request.Arguments)
-                {
-                    Password = request.Password,
-                    EnvironmentVariables = FlywayCli.IsolatedEnvironment(),
-                },
-                cancellationToken);
-    }
 }

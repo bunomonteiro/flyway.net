@@ -229,8 +229,8 @@ public sealed class FlywayConfiguration
             return;
         }
 
-        // Rejects malformed and repeated names, the same way as on the command line.
-        new FlywaySettings { AdditionalParameters = settings.AdditionalParameters }.ToArguments();
+        // The same rules as on the command line.
+        FlywaySettings.ValidateNames(settings.AdditionalParameters.Keys, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         foreach (var pair in settings.AdditionalParameters)
         {

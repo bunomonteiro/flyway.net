@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using Flyway.net.Execution;
 using Flyway.net.Execution.Docker;
@@ -13,8 +12,7 @@ public sealed class DockerExecutionTest : IDisposable
     private readonly PostgresFixture _postgres;
 
     // Space, comma and accents in the mounted path.
-    private readonly DirectoryInfo _folder = Directory.CreateDirectory(
-        Path.Combine(Path.GetTempPath(), $"migrações, docker {Guid.NewGuid():N}"));
+    private readonly TestFolder _folder = new("migrações, docker ");
 
     public DockerExecutionTest(PostgresFixture postgres) => _postgres = postgres;
 
@@ -22,10 +20,7 @@ public sealed class DockerExecutionTest : IDisposable
 
     private static string Migrations(string name) => Path.Combine(AppContext.BaseDirectory, "Migrations", name);
 
-    public void Dispose() => _folder.Delete(recursive: true);
-
-    private void AddFile(string name, string content) =>
-        File.WriteAllText(Path.Combine(_folder.FullName, name), content, new UTF8Encoding(false));
+    public void Dispose() => _folder.Dispose();
 
     private DockerOptions Options(string sqlDirectory) =>
         new() { Network = _postgres.NetworkName, SqlDirectory = sqlDirectory };
@@ -88,8 +83,8 @@ public sealed class DockerExecutionTest : IDisposable
         // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "scripts"));
-        AddFile("flyway.toml", "[flyway]\nlocations = [\"filesystem:scripts\"]\n");
-        AddFile(Path.Combine("scripts", "V1__from_project.sql"), "SELECT 1;");
+        _folder.AddFile("flyway.toml", "[flyway]\nlocations = [\"filesystem:scripts\"]\n");
+        _folder.AddFile(Path.Combine("scripts", "V1__from_project.sql"), "SELECT 1;");
         var options = new DockerOptions { Network = _postgres.NetworkName, ProjectDirectory = _folder.FullName };
 
         // Act
@@ -113,7 +108,7 @@ public sealed class DockerExecutionTest : IDisposable
             database,
             $"CREATE ROLE {role} LOGIN PASSWORD '{password.Replace("'", "''")}'; GRANT CREATE ON SCHEMA public TO {role}",
             Token);
-        AddFile("V1__values.sql",
+        _folder.AddFile("V1__values.sql",
             "CREATE TABLE received (position integer, value text);\n" + string.Concat(
                 values.Select((_, i) => $"INSERT INTO received VALUES ({i}, $v$#[p{i}]$v$);\n")));
 
@@ -153,24 +148,14 @@ public sealed class DockerExecutionTest : IDisposable
     {
         // Arrange
         var database = await _postgres.CreateDatabaseAsync(Token);
-        AddFile("V1__slow.sql", "SELECT pg_sleep(120);");
+        _folder.AddFile("V1__slow.sql", "SELECT pg_sleep(120);");
         var runner = new RecordingRunner();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
 
         var migrate = RunAsync(
             database, Options(_folder.FullName), "migrate", processRunner: runner, cancellationToken: cancellation.Token);
 
-        var timeout = Stopwatch.StartNew();
-
-        while (await _postgres.QueryAsync(
-            database,
-            "SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND datname = current_database()",
-            Token) == "0")
-        {
-            Assert.False(migrate.IsCompleted, "Flyway finished before reaching the slow migration.");
-            Assert.True(timeout.Elapsed < TimeSpan.FromMinutes(1), "The slow migration never started.");
-            await Task.Delay(200, Token);
-        }
+        await _postgres.WaitForSleepingMigrationAsync(database, migrate, Token);
 
         Assert.NotEqual(string.Empty, await ContainersAsync(runner.ContainerName!));
 

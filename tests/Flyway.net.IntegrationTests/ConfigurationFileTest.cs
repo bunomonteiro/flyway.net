@@ -1,7 +1,5 @@
 using Flyway.net.Configuration;
 using Flyway.net.Execution;
-using Flyway.net.Execution.Docker;
-using Flyway.net.Execution.Local;
 using Flyway.net.IntegrationTests.Infrastructure;
 
 namespace Flyway.net.IntegrationTests;
@@ -13,15 +11,14 @@ public sealed class ConfigurationFileTest : IDisposable
     private const string PasswordVariable = "FLYWAY_NET_TEST_PASSWORD";
 
     private readonly PostgresFixture _postgres;
-    private readonly DirectoryInfo _folder = Directory.CreateDirectory(
-        Path.Combine(Path.GetTempPath(), $"flyway-net-toml-{Guid.NewGuid():N}"));
+    private readonly TestFolder _folder = new("flyway-net-toml-");
 
     public ConfigurationFileTest(PostgresFixture postgres)
     {
         _postgres = postgres;
         Directory.CreateDirectory(Path.Combine(_folder.FullName, "jars"));
-        AddFile("V1__create_person.sql", "CREATE TABLE ${table_name} (id integer);");
-        AddFile(
+        _folder.AddFile("V1__create_person.sql", "CREATE TABLE ${table_name} (id integer);");
+        _folder.AddFile(
             "V2__session.sql",
             "CREATE TABLE seen AS SELECT current_setting('application_name') AS name, " +
             "current_setting('statement_timeout') AS timeout, current_schema() AS schema;");
@@ -29,29 +26,16 @@ public sealed class ConfigurationFileTest : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public void Dispose() => _folder.Delete(recursive: true);
+    public void Dispose() => _folder.Dispose();
 
-    private void AddFile(string name, string content) => File.WriteAllText(Path.Combine(_folder.FullName, name), content);
-
-    private string Root(bool docker) => docker ? "/flyway/sql" : _folder.FullName;
-
-    private FlywayClient Client(bool docker, TestDatabase database)
-    {
-        // The password is not in the file: Flyway takes it from this variable.
-        IFlywayExecutor executor = docker
-            ? new DockerFlywayExecutor(new DockerOptions { Network = _postgres.NetworkName, SqlDirectory = _folder.FullName })
-            : new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate())) { WorkingDirectory = _folder.FullName };
-
-        var environment = docker ? new Dictionary<string, string?>() : FlywayCli.IsolatedEnvironment();
-        environment[PasswordVariable] = database.Password;
-
-        return new FlywayClient(new WithEnvironment(executor, environment));
-    }
+    // The password is not in the file: Flyway takes it from this variable.
+    private FlywayClient Client(bool docker, TestDatabase database) =>
+        new(TestExecutor.Create(_postgres, _folder, docker, (PasswordVariable, database.Password)));
 
     /// <summary>Saves a file using everything it can hold and returns the settings that point to it.</summary>
     private FlywaySettings SaveFile(bool docker, TestDatabase database)
     {
-        var root = Root(docker);
+        var root = _folder.PathSeenBy(docker);
         var configuration = new FlywayConfiguration
         {
             Settings = new FlywaySettings
@@ -179,15 +163,4 @@ public sealed class ConfigurationFileTest : IDisposable
         Assert.Equal("elsewhere.person", await _postgres.QueryAsync(database, "SELECT to_regclass('elsewhere.person')", Token));
     }
 
-    private sealed class WithEnvironment(IFlywayExecutor executor, Dictionary<string, string?> environment) : IFlywayExecutor
-    {
-        public Task<FlywayExecutionResult> ExecuteAsync(FlywayExecutionRequest request, CancellationToken cancellationToken = default) =>
-            executor.ExecuteAsync(
-                new FlywayExecutionRequest(request.Arguments)
-                {
-                    Password = request.Password,
-                    EnvironmentVariables = environment,
-                },
-                cancellationToken);
-    }
 }

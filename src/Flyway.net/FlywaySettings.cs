@@ -265,21 +265,33 @@ public sealed record FlywaySettings
 
         var names = new HashSet<string>(parameters.Select(parameter => parameter.Key), StringComparer.OrdinalIgnoreCase);
 
-        foreach (var pair in AdditionalParameters ?? new Dictionary<string, string>())
+        var additional = AdditionalParameters ?? new Dictionary<string, string>();
+        ValidateNames(additional.Keys, names);
+
+        foreach (var pair in additional)
         {
-            if (pair.Key.Length == 0 || pair.Key[0] == '-' || pair.Key.IndexOf('=') >= 0)
-            {
-                throw new ArgumentException($"'{pair.Key}' is not a parameter name: give it without '-' and '='.");
-            }
-
-            if (!names.Add(pair.Key))
-            {
-                throw new ArgumentException($"'{pair.Key}' is set twice, which makes Flyway fail.");
-            }
-
             Add(pair.Key, pair.Value);
         }
 
         return parameters.Select(parameter => $"-{parameter.Key}={parameter.Value}").ToList();
+    }
+
+    /// <summary>Rejects malformed and repeated names of <see cref="AdditionalParameters"/>.</summary>
+    /// <param name="names">The names to check.</param>
+    /// <param name="used">Names already set, to which the checked ones are added.</param>
+    internal static void ValidateNames(IEnumerable<string> names, ISet<string> used)
+    {
+        foreach (var name in names)
+        {
+            if (name.Length == 0 || name[0] == '-' || name.IndexOf('=') >= 0)
+            {
+                throw new ArgumentException($"'{name}' is not a parameter name: give it without '-' and '='.");
+            }
+
+            if (!used.Add(name))
+            {
+                throw new ArgumentException($"'{name}' is set twice, which makes Flyway fail.");
+            }
+        }
     }
 }

@@ -41,9 +41,18 @@ public sealed class ProcessRunner : IProcessRunner
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
 
-        using (cancellationToken.Register(() => Kill(process)))
+        var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using (cancellationToken.Register(() =>
+        {
+            Kill(process);
+            cancelled.TrySetResult(true);
+        }))
         {
             await exited.Task.ConfigureAwait(false);
+
+            // A child of the process can hold the pipes after it ends, so waiting for them can be cancelled too.
+            await Task.WhenAny(Task.WhenAll(output, error), cancelled.Task).ConfigureAwait(false);
         }
 
         cancellationToken.ThrowIfCancellationRequested();

@@ -59,7 +59,7 @@ public sealed record MigrationInfo
     /// <summary>Milliseconds.</summary>
     public long ExecutionTime { get; init; }
 
-    /// <summary><c>Yes</c> or <c>No</c>; null when it does not apply.</summary>
-    [JsonConverter(typeof(EmptyAsNullConverter))]
-    public string? Undoable { get; init; }
+    /// <summary>Whether it can be undone; null when it does not apply.</summary>
+    [JsonConverter(typeof(YesNoConverter))]
+    public bool? Undoable { get; init; }
 }
