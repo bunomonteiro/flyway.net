@@ -20,6 +20,9 @@ public sealed class FlywayInstallation
 
     private readonly Func<string, string?> _environment;
 
+    /// <summary>Uses the installation in a folder.</summary>
+    /// <param name="path">Folder where the Flyway command line was extracted.</param>
+    /// <exception cref="DirectoryNotFoundException">The folder does not hold a Flyway installation.</exception>
     public FlywayInstallation(string path)
         : this(path, Environment.GetEnvironmentVariable)
     {
@@ -93,6 +96,28 @@ public sealed class FlywayInstallation
 
             return string.Join(System.IO.Path.PathSeparator.ToString(), entries);
         }
+    }
+
+    /// <summary>A variable of the environment Flyway inherits.</summary>
+    internal string? Variable(string name) => _environment(name);
+
+    /// <summary>
+    /// Without a locale, Java on Linux reads arguments, environment variables and file names as ASCII, turning
+    /// everything else into "?" without any error. Container images often have none.
+    /// </summary>
+    /// <returns>The variable to set to a UTF-8 locale, or null when a locale was chosen.</returns>
+    internal static string? LocaleVariableToSet(Func<string, string?> environment)
+    {
+        var all = environment("LC_ALL");
+        var effective = new[] { all, environment("LC_CTYPE"), environment("LANG") }
+            .FirstOrDefault(value => !string.IsNullOrEmpty(value));
+
+        if (effective is not (null or "C" or "POSIX"))
+        {
+            return null;
+        }
+
+        return string.IsNullOrEmpty(all) ? "LC_CTYPE" : "LC_ALL";
     }
 
     /// <summary>Everything that goes before the Flyway arguments.</summary>

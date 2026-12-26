@@ -5,6 +5,7 @@ public sealed class FlywayException : Exception
 {
     private const int RedgateEditionRequired = 35;
 
+    /// <summary>Creates the exception of a failed command.</summary>
     public FlywayException(
         string message,
         int exitCode,
@@ -22,6 +23,7 @@ public sealed class FlywayException : Exception
         PartialResult = partialResult;
     }
 
+    /// <summary>Exit code of Flyway.</summary>
     public int ExitCode { get; }
 
     /// <summary>The password of the request is masked.</summary>
@@ -33,8 +35,10 @@ public sealed class FlywayException : Exception
     /// <summary>Null when Flyway did not report one, as when its output is not JSON.</summary>
     public FlywayError? Error { get; }
 
+    /// <see cref="FlywayError.ErrorCode"/> of <see cref="Error"/>.
     public string? ErrorCode => Error?.ErrorCode;
 
+    /// <see cref="FlywayError.SqlState"/> of <see cref="Error"/>.
     public string? SqlState => Error?.SqlState;
 
     /// <summary>The command or option is only available in the paid editions.</summary>

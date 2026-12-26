@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Flyway.net.Execution;
+using Flyway.net.Execution.Local;
 using Flyway.net.IntegrationTests.Infrastructure;
 
 namespace Flyway.net.IntegrationTests;
@@ -90,6 +91,34 @@ public sealed class LocalExecutionTest : IDisposable
         var migration = result.Json().GetProperty("migrations")[0];
         Assert.Equal("criação", migration.GetProperty("description").GetString());
         Assert.Contains(_migrations.Name, migration.GetProperty("filepath").GetString());
+    }
+
+    [Fact]
+    public async Task TextOutsideAsciiArrivesWithoutALocale()
+    {
+        var database = await _postgres.CreateDatabaseAsync(Token);
+        AddMigration("V1__value.sql", "CREATE TABLE received AS SELECT '${value}' AS value;");
+        var environment = FlywayCli.IsolatedEnvironment();
+        environment["LANG"] = environment["LC_ALL"] = environment["LC_CTYPE"] = null;
+        var executor = new LocalFlywayExecutor(new FlywayInstallation(FlywayHome.Locate()));
+
+        var result = await executor.ExecuteAsync(
+            new FlywayExecutionRequest(
+            [
+                $"-url={database.JdbcUrl}",
+                $"-user={database.User}",
+                $"-locations=filesystem:{_migrations.FullName}",
+                "-placeholders.value=ação ü",
+                "migrate",
+            ])
+            {
+                Password = database.Password,
+                EnvironmentVariables = environment,
+            },
+            Token);
+
+        Assert.True(result.ExitCode == 0, result.StandardOutput + result.StandardError);
+        Assert.Equal("t", await _postgres.QueryAsync(database, "SELECT encode(convert_to(value, 'UTF8'), 'hex') = '61c3a7c3a36f20c3bc' FROM received", Token));
     }
 
     [Fact]

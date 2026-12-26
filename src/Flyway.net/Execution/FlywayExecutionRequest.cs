@@ -3,8 +3,12 @@ namespace Flyway.net.Execution;
 /// <summary>What to run: the Flyway arguments, the password and extra environment variables.</summary>
 public sealed class FlywayExecutionRequest
 {
+    /// <summary>Environment variable that carries the password.</summary>
     public const string PasswordVariable = "FLYWAY_PASSWORD";
 
+    /// <summary>Creates a request.</summary>
+    /// <param name="arguments">Command line arguments, ending with the command.</param>
+    /// <exception cref="ArgumentException">The password is among the arguments.</exception>
     public FlywayExecutionRequest(IEnumerable<string> arguments)
     {
         if (arguments is null)

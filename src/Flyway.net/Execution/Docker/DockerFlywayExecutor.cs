@@ -20,12 +20,16 @@ public sealed class DockerFlywayExecutor : IFlywayExecutor
     private readonly DockerOptions _options;
     private readonly IProcessRunner _processRunner;
 
+    /// <summary>Creates the executor.</summary>
+    /// <param name="options">Null uses the defaults.</param>
+    /// <param name="processRunner">Null starts real processes.</param>
     public DockerFlywayExecutor(DockerOptions? options = null, IProcessRunner? processRunner = null)
     {
         _options = options ?? new DockerOptions();
         _processRunner = processRunner ?? new ProcessRunner();
     }
 
+    /// <inheritdoc />
     public async Task<FlywayExecutionResult> ExecuteAsync(FlywayExecutionRequest request, CancellationToken cancellationToken = default)
     {
         if (request is null)

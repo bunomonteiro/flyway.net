@@ -12,63 +12,88 @@ namespace Flyway.net;
 /// </remarks>
 public sealed record FlywaySettings
 {
+    /// <summary>JDBC URL of the database.</summary>
     public string? Url { get; init; }
 
+    /// <summary>Class of the JDBC driver, when the URL is not enough to tell.</summary>
     public string? Driver { get; init; }
 
+    /// <summary>User of the database.</summary>
     public string? User { get; init; }
 
     /// <summary>Sent in the <c>FLYWAY_PASSWORD</c> environment variable, not on the command line.</summary>
     public string? Password { get; init; }
 
+    /// <summary>How many times to retry connecting.</summary>
     public int? ConnectRetries { get; init; }
 
     /// <summary>Flyway deprecated it in 12.5 in favour of an <c>afterConnect</c> callback.</summary>
     public string? InitSql { get; init; }
 
+    /// <summary>Schemas managed by Flyway. The first one holds the schema history table by default.</summary>
     public IReadOnlyList<string>? Schemas { get; init; }
 
+    /// <summary>Name of the schema history table.</summary>
     public string? Table { get; init; }
 
+    /// <summary>Whether Flyway creates the schemas that do not exist.</summary>
     public bool? CreateSchemas { get; init; }
 
     /// <summary>For example <c>filesystem:sql</c>.</summary>
     public IReadOnlyList<string>? Locations { get; init; }
 
+    /// <summary>Whether a location that does not exist is an error.</summary>
     public bool? FailOnMissingLocations { get; init; }
 
+    /// <summary>Folders with JDBC drivers and Java migrations.</summary>
     public IReadOnlyList<string>? JarDirs { get; init; }
 
+    /// <summary>Custom migration resolver classes.</summary>
     public IReadOnlyList<string>? Resolvers { get; init; }
 
+    /// <summary>Whether to use only <see cref="Resolvers"/>.</summary>
     public bool? SkipDefaultResolvers { get; init; }
 
+    /// <summary>Callback classes, or locations to scan for them.</summary>
     public IReadOnlyList<string>? Callbacks { get; init; }
 
+    /// <summary>Whether to use only <see cref="Callbacks"/>.</summary>
     public bool? SkipDefaultCallbacks { get; init; }
 
+    /// <summary>File name prefix of versioned migrations.</summary>
     public string? SqlMigrationPrefix { get; init; }
 
+    /// <summary>File name prefix of repeatable migrations.</summary>
     public string? RepeatableSqlMigrationPrefix { get; init; }
 
+    /// <summary>Separator between version and description in a file name.</summary>
     public string? SqlMigrationSeparator { get; init; }
 
+    /// <summary>File name suffixes of SQL migrations.</summary>
     public IReadOnlyList<string>? SqlMigrationSuffixes { get; init; }
 
+    /// <summary>Encoding of the SQL migrations.</summary>
     public string? Encoding { get; init; }
 
+    /// <summary>Whether a badly named migration is an error.</summary>
     public bool? ValidateMigrationNaming { get; init; }
 
+    /// <summary>Whether placeholders are replaced in migrations.</summary>
     public bool? PlaceholderReplacement { get; init; }
 
+    /// <summary>Values of the placeholders, by name.</summary>
     public IReadOnlyDictionary<string, string>? Placeholders { get; init; }
 
+    /// <summary>What comes before a placeholder name.</summary>
     public string? PlaceholderPrefix { get; init; }
 
+    /// <summary>What comes after a placeholder name.</summary>
     public string? PlaceholderSuffix { get; init; }
 
+    /// <summary>What comes before the name of a script placeholder.</summary>
     public string? ScriptPlaceholderPrefix { get; init; }
 
+    /// <summary>What comes after the name of a script placeholder.</summary>
     public string? ScriptPlaceholderSuffix { get; init; }
 
     /// <summary>
@@ -77,23 +102,31 @@ public sealed record FlywaySettings
     /// </summary>
     public IReadOnlyDictionary<string, string>? JdbcProperties { get; init; }
 
+    /// <summary>Whether all pending migrations run in one transaction.</summary>
     public bool? Group { get; init; }
 
+    /// <summary>Whether a migration may mix transactional and non-transactional statements.</summary>
     public bool? Mixed { get; init; }
 
+    /// <summary>Whether migrations run within a transaction.</summary>
     public bool? ExecuteInTransaction { get; init; }
 
+    /// <summary>How many times to retry getting the lock.</summary>
     public int? LockRetryCount { get; init; }
 
+    /// <summary>User recorded in the schema history table.</summary>
     public string? InstalledBy { get; init; }
 
     /// <summary>A version such as <c>1.2</c>, or <c>latest</c>, <c>current</c> or <c>next</c>.</summary>
     public string? Target { get; init; }
 
+    /// <summary>Whether a migration older than the latest applied one still runs.</summary>
     public bool? OutOfOrder { get; init; }
 
+    /// <summary>Records the migrations as applied without running them.</summary>
     public bool? SkipExecutingMigrations { get; init; }
 
+    /// <summary>Whether <c>migrate</c> validates first.</summary>
     public bool? ValidateOnMigrate { get; init; }
 
     /// <summary>Patterns of <c>type:state</c>, such as <c>*:pending</c>.</summary>
@@ -102,17 +135,22 @@ public sealed record FlywaySettings
     /// <summary>Flyway disables <c>clean</c> unless this is false.</summary>
     public bool? CleanDisabled { get; init; }
 
+    /// <summary>Version recorded by <c>baseline</c>.</summary>
     public string? BaselineVersion { get; init; }
 
+    /// <summary>Description recorded by <c>baseline</c>.</summary>
     public string? BaselineDescription { get; init; }
 
+    /// <summary>Whether <c>migrate</c> baselines a schema that is not empty and has no history.</summary>
     public bool? BaselineOnMigrate { get; init; }
 
     /// <summary>Environment of the configuration files to use.</summary>
     public string? Environment { get; init; }
 
+    /// <summary>Configuration files to read.</summary>
     public IReadOnlyList<string>? ConfigFiles { get; init; }
 
+    /// <summary>Encoding of the configuration files.</summary>
     public string? ConfigFileEncoding { get; init; }
 
     /// <summary>Also writes the output of Flyway to this file.</summary>
@@ -125,6 +163,7 @@ public sealed record FlywaySettings
     public IReadOnlyDictionary<string, string>? AdditionalParameters { get; init; }
 
     // The generated one would print the password.
+    /// <summary>The name of the type only, so that the password is never printed.</summary>
     public override string ToString() => nameof(FlywaySettings);
 
     internal IReadOnlyList<string> ToArguments()

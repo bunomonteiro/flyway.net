@@ -6,8 +6,10 @@ namespace Flyway.net.Execution.Docker;
 /// </summary>
 public sealed class DockerOptions
 {
+    /// <summary>Image of the Flyway version this library is tested with.</summary>
     public const string DefaultImage = "redgate/flyway:13.15.0-alpine";
 
+    /// <summary>Image to run.</summary>
     public string Image { get; init; } = DefaultImage;
 
     /// <summary>The <c>docker</c> command, when it is not on the PATH.</summary>
@@ -37,9 +39,12 @@ public sealed class DockerOptions
     /// <summary>Mounted on <c>/flyway/project</c>, which becomes the working directory of Flyway.</summary>
     public string? ProjectDirectory { get; init; }
 
+    /// <summary>Other mounts.</summary>
     public IReadOnlyList<DockerVolume> Volumes { get; init; } = new List<DockerVolume>();
 }
 
+/// <summary>A file or directory of the host mounted in the container.</summary>
 /// <param name="Source">Existing file or directory on the host.</param>
 /// <param name="Target">Absolute path inside the container.</param>
+/// <param name="ReadOnly">Whether the container may only read it.</param>
 public sealed record DockerVolume(string Source, string Target, bool ReadOnly = true);

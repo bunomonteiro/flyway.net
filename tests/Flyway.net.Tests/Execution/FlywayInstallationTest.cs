@@ -78,4 +78,19 @@ public sealed class FlywayInstallationTest : IDisposable
         Assert.Contains("-Djava.net.useSystemProxies=true", arguments);
         Assert.Equal("org.flywaydb.commandline.Main", arguments[arguments.Count - 1]);
     }
+
+    [Theory]
+    [InlineData(null, null, null, "LC_CTYPE")]
+    [InlineData("", "", "C", "LC_CTYPE")]
+    [InlineData(null, "POSIX", "pt_BR.UTF-8", "LC_CTYPE")]
+    [InlineData("C", null, "pt_BR.UTF-8", "LC_ALL")]
+    [InlineData(null, null, "pt_BR.UTF-8", null)]
+    [InlineData(null, "C.UTF-8", null, null)]
+    [InlineData("en_US.ISO-8859-1", "C", null, null)]
+    public void ALocaleIsOnlyGivenWhenNoneWasChosen(string? all, string? ctype, string? lang, string? expected)
+    {
+        var variables = new Dictionary<string, string?> { ["LC_ALL"] = all, ["LC_CTYPE"] = ctype, ["LANG"] = lang };
+
+        Assert.Equal(expected, FlywayInstallation.LocaleVariableToSet(name => variables[name]));
+    }
 }

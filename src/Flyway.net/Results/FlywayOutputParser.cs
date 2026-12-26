@@ -14,6 +14,7 @@ internal static class FlywayOutputParser
     // Escapes like Flyway does: a quote as \" and most other characters as they are.
     private static readonly JsonSerializerOptions AsFlywayEscapes = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <param name="execution">What the run produced.</param>
     /// <param name="password">Masked in everything an exception carries.</param>
     public static T Parse<T>(FlywayExecutionResult execution, string? password = null)
         where T : FlywayResult

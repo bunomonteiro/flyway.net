@@ -11,6 +11,7 @@ public sealed class FlywayClient
 {
     private readonly FlywayCommandRunner _runner;
 
+    /// <summary>Creates a client that runs Flyway through <paramref name="executor"/>.</summary>
     public FlywayClient(IFlywayExecutor executor) => _runner = new FlywayCommandRunner(executor);
 
     /// <summary>The details and state of every migration.</summary>

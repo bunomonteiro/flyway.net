@@ -1,14 +1,25 @@
 # flyway.net
-A [Flyway] wrapper for .NET
+A [Flyway] wrapper for .NET: run the Flyway command line from your application, with typed settings and results.
+
+- Flyway **13.15.0**, open source edition, installed on the machine or through the
+  [redgate/flyway](https://hub.docker.com/r/redgate/flyway) image.
+- .NET Standard 2.0 (including .NET Framework) and .NET 10.
+- Tested on Windows and Linux against PostgreSQL. macOS and other databases are not verified.
 
 ### Maintained by
 [Bruno Monteiro][b'uno], also known as [b'uno].
 
-## How to use (2.0, in development)
-Works with Flyway 13.15.0, either installed on the machine or through the
-[redgate/flyway](https://hub.docker.com/r/redgate/flyway) image. Targets .NET Standard 2.0 and .NET 10.
+## Install
+```
+dotnet add package Flyway.net
+```
 
-The 1.x API no longer exists, and the 2.0 package is not published yet.
+You also need Flyway: either [download the command line][flyway downloads] and extract it, or have Docker.
+The library does not download it.
+
+Coming from 1.x? The API changed: see [Migrating from 1.x](#migrating-from-1x).
+
+## How to use
 
 ### Create a client
 ```c#
@@ -79,7 +90,21 @@ await flyway.MigrateAsync(new FlywaySettings { ConfigFiles = ["flyway.toml"] });
 A command that fails throws `FlywayException`, with `ErrorCode`, `SqlState`, `ExitCode` and, for a failed
 migration, `PartialResult`.
 
-## Inside a container (2.0, in development)
+```c#
+try
+{
+    await flyway.MigrateAsync(settings);
+}
+catch (FlywayException exception)
+{
+    var applied = exception.PartialResult as MigrateResult;
+    logger.LogError("{Code}: {Message}", exception.ErrorCode, exception.Message);
+}
+```
+
+A failed validation is not an error: `ValidateAsync` returns `ValidationSuccessful: false`.
+
+## Inside a container
 When your .NET application already runs in a container, it does not need Docker to run Flyway: copy
 Flyway **and Java** from the official image and use the local executor. The image has no `jre` folder
 inside `/flyway`, so `JAVA_HOME` tells where Java is.
@@ -99,28 +124,109 @@ var executor = new LocalFlywayExecutor(new FlywayInstallation("/opt/flyway"));
 
 Use an Alpine application image with the Alpine Flyway image: the Java it holds is built for Alpine.
 
-## Todo
+## Migrating from 1.x
+2.0 is a new API: nothing of 1.x is kept.
 
-v. x
-- ☐ Create the new options/parameters present in the new version of [Flyway].
+### What you need
+| | 1.x | 2.0 |
+|---|---|---|
+| Flyway | 6.4.0 | 13.15.0 |
+| Runs through | `cmd /c flyway`, Windows only | Java directly, or Docker; Windows and Linux |
+| Targets | .NET Standard 2.0 | .NET Standard 2.0 and .NET 10 |
+
+Your migrations may need attention too: read the Flyway release notes from 7 to 13.
+
+### Code
+```c#
+// 1.x
+var flyway = new Flyway(@"C:\flyway");
+var options = new FlywayMigrateOptionGroup();
+options.Url.Value = url;
+options.User.Value = user;
+options.Password.Value = password;
+
+var result = flyway.Migrate(options);
+if (result.HasError) Console.WriteLine(result.ErrorMessage);
+
+// 2.0
+var flyway = new FlywayClient(new LocalFlywayExecutor(new FlywayInstallation(@"C:\flyway")));
+var settings = new FlywaySettings { Url = url, User = user, Password = password };
+
+try
+{
+    var result = await flyway.MigrateAsync(settings);
+}
+catch (FlywayException exception)
+{
+    Console.WriteLine(exception.Message);
+}
+```
+
+### Types and members
+| 1.x | 2.0 |
+|---|---|
+| `Flyway` | `FlywayClient`, with an executor |
+| `Migrate`, `Info`, ... and their `Async` versions | Only `MigrateAsync`, `InfoAsync`, ... |
+| `Flyway*OptionGroup` and `Flyway*Option` | `FlywaySettings`, one record for every command |
+| `options.Url.Value = x` | `new FlywaySettings { Url = x }`, then `settings with { ... }` |
+| `FlywayOutputResult` | One result per command: `MigrateResult`, `InfoResult`, ... |
+| `HasError`, `ErrorMessage` | `FlywayException` |
+| `RawOutput` | `FlywayException.StandardOutput`, or call the executor yourself |
+| `History` | `InfoResult.Migrations`, `MigrateResult.Migrations` |
+| `Version` (`SemVer`), `Edition` | `FlywayResult.FlywayVersion`, `VersionResult.Edition` |
+| `FlywayConfiguration` (`.conf` file) | `FlywayConfiguration` (`flyway.toml`), a different class |
+| `FlywayPath` | `FlywayInstallation` |
+| `WorkingDirectory` | `LocalFlywayExecutor.WorkingDirectory` |
+
+### Parameters that changed
+| 1.x | 2.0 |
+|---|---|
+| `IgnoreMissingMigrations`, `IgnoreIgnoredMigrations`, `IgnorePendingMigrations`, `IgnoreFutureMigrations` | `IgnoreMigrationPatterns`, such as `["*:missing", "*:future"]` |
+| `CleanOnValidationError` | Removed by Flyway: call `ValidateAsync`, then `CleanAsync` |
+| `BaselineVersion` as a number | A string, such as `"1.2"` |
+| `Resolvers`, `JarDirs`, `SqlMigrationSuffixes` as strings | Lists |
+| `DefaultSchema`, `TableSpace` | `AdditionalParameters`, as `defaultSchema` and `tablespace` |
+| `Color`, `OutputQueryResults` | Not needed: results are objects |
+| `Undo`, `DryRunOutput`, `ErrorOverrides`, `Stream`, `Batch`, `OracleSqlplus`, `UndoSqlMigrationPrefix`, `LicenseKey` | Paid editions, not supported by this library |
+
+Since Flyway 9, `clean` is **disabled by default**: set `CleanDisabled = false` to use it.
+
+### Configuration files
+Move `flyway.conf` to `flyway.toml`. An old file can still be passed in `FlywaySettings.ConfigFiles` while you
+do, but then leave `Environment` and `JdbcProperties` unset, or Flyway rejects the command.
+
+## Changelog
+
+v. 2.0.0
+- Flyway 13.15.0, with a new API
+- Local and Docker execution, on Windows and Linux
+- Typed results and errors, and `flyway.toml` support
+- .NET 10 and .NET Standard 2.0
 
 v. 1.1.1 (09/2020)
-- ☑ Fix: Flyway constructor accepts FlywayConfiguration
+- Fix: Flyway constructor accepts FlywayConfiguration
 
 v. 1.1.0 (04/2020)
-- ☑ Updated to version 6.4.0 of Flyway
+- Updated to version 6.4.0 of Flyway
 
 v. 1.0.0 (04/2020)
-- ☑ First Release
+- First Release
 
-License
-----
+## Developing
+Tests need the .NET 10 SDK, Docker, and the Flyway command line in `flyway-13.15.0/` or in the folder named by
+the `FLYWAY_HOME` variable.
+
+```
+dotnet test --solution Flyway.net.sln
+```
+
+## License
 
 The **flyway.net** source code is issued under [MIT license][MIT], a permissive free license, which means you can modify it as you please, and incorporate it into your own commercial or non-commercial software.
 
 **Free Software, oh yeah!**
 
    [flyway]: <https://github.com/flyway/flyway>
-   [flyway commandline]: <https://flywaydb.org/documentation/commandline/#download-and-installation>
+   [flyway downloads]: <https://github.com/flyway/flyway/releases/tag/flyway-13.15.0>
    [b'uno]: <http://brunomonteiro.dev>
    [MIT]: <http://opensource.org/licenses/MIT>

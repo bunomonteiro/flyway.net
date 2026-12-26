@@ -20,6 +20,7 @@ public sealed class FlywayConfiguration
 
     private readonly TomlTable _document;
 
+    /// <summary>Creates an empty configuration.</summary>
     public FlywayConfiguration()
         : this(new TomlTable())
     {
@@ -38,6 +39,8 @@ public sealed class FlywayConfiguration
     public IDictionary<string, FlywayEnvironment> Environments { get; } =
         new Dictionary<string, FlywayEnvironment>(StringComparer.Ordinal);
 
+    /// <summary>Reads a file.</summary>
+    /// <exception cref="FormatException">The file is not valid; see <see cref="Parse"/>.</exception>
     public static FlywayConfiguration Load(string path) => Parse(File.ReadAllText(path));
 
     /// <exception cref="FormatException">The text is not TOML, or a known key has a value of the wrong kind.</exception>
@@ -75,6 +78,8 @@ public sealed class FlywayConfiguration
         return configuration;
     }
 
+    /// <summary>Writes the configuration to a file, replacing it.</summary>
+    /// <exception cref="ArgumentException">As in <see cref="ToToml"/>.</exception>
     public void Save(string path) => File.WriteAllText(path, ToToml(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
     /// <exception cref="ArgumentException"><see cref="Settings"/> has something that does not belong to <c>[flyway]</c>.</exception>

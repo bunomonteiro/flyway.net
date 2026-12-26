@@ -12,6 +12,7 @@ public sealed class ProcessRunner : IProcessRunner
     /// <summary>Lets the tests follow the process they started.</summary>
     internal Action<int>? Started { get; set; }
 
+    /// <inheritdoc />
     public async Task<FlywayExecutionResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken = default)
     {
         if (request is null)
