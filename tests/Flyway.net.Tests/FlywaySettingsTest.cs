@@ -95,6 +95,32 @@ public class FlywaySettingsTest
     }
 
     [Fact]
+    public void DebugIsAFlagWithoutAValue()
+    {
+        // Arrange
+        var settings = new FlywaySettings { Debug = true };
+
+        // Act
+        var arguments = settings.ToArguments();
+
+        // Assert
+        Assert.Equal(["-X"], arguments);
+    }
+
+    [Fact]
+    public void DebugTurnedOffSendsNothing()
+    {
+        // Arrange
+        var settings = new FlywaySettings { Debug = false };
+
+        // Act
+        var arguments = settings.ToArguments();
+
+        // Assert
+        Assert.Empty(arguments);
+    }
+
+    [Fact]
     public void AdditionalParametersAreSent()
     {
         // Arrange

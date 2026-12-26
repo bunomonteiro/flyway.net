@@ -33,6 +33,9 @@ public sealed record FlywaySettings
     /// <summary>Schemas managed by Flyway. The first one holds the schema history table by default.</summary>
     public IReadOnlyList<string>? Schemas { get; init; }
 
+    /// <summary>Schema of the schema history table, and the one migrations start in.</summary>
+    public string? DefaultSchema { get; init; }
+
     /// <summary>Name of the schema history table.</summary>
     public string? Table { get; init; }
 
@@ -56,6 +59,9 @@ public sealed record FlywaySettings
 
     /// <summary>Callback classes, or locations to scan for them.</summary>
     public IReadOnlyList<string>? Callbacks { get; init; }
+
+    /// <summary>Where to look for SQL callbacks, such as <c>filesystem:callbacks</c>.</summary>
+    public IReadOnlyList<string>? CallbackLocations { get; init; }
 
     /// <summary>Whether to use only <see cref="Callbacks"/>.</summary>
     public bool? SkipDefaultCallbacks { get; init; }
@@ -157,6 +163,12 @@ public sealed record FlywaySettings
     public string? OutputFile { get; init; }
 
     /// <summary>
+    /// Makes Flyway add its debug messages to <see cref="Results.FlywayResult.Log"/>, to find out what it is
+    /// doing. They are many, and can show paths and SQL: mind where you write them.
+    /// </summary>
+    public bool? Debug { get; init; }
+
+    /// <summary>
     /// Parameters without a property here, such as those of the paid editions: the name, without the
     /// leading dash, and the value. A parameter already set by a property cannot be repeated.
     /// </summary>
@@ -211,6 +223,7 @@ public sealed record FlywaySettings
         AddNumber("connectRetries", ConnectRetries);
         Add("initSql", InitSql);
         AddList("schemas", Schemas);
+        Add("defaultSchema", DefaultSchema);
         Add("table", Table);
         AddFlag("createSchemas", CreateSchemas);
         AddList("locations", Locations);
@@ -219,6 +232,7 @@ public sealed record FlywaySettings
         AddList("resolvers", Resolvers);
         AddFlag("skipDefaultResolvers", SkipDefaultResolvers);
         AddList("callbacks", Callbacks);
+        AddList("callbackLocations", CallbackLocations);
         AddFlag("skipDefaultCallbacks", SkipDefaultCallbacks);
         Add("sqlMigrationPrefix", SqlMigrationPrefix);
         Add("repeatableSqlMigrationPrefix", RepeatableSqlMigrationPrefix);
@@ -273,7 +287,15 @@ public sealed record FlywaySettings
             Add(pair.Key, pair.Value);
         }
 
-        return parameters.Select(parameter => $"-{parameter.Key}={parameter.Value}").ToList();
+        var arguments = parameters.Select(parameter => $"-{parameter.Key}={parameter.Value}").ToList();
+
+        if (Debug == true)
+        {
+            // A flag: Flyway refuses -X=true.
+            arguments.Add("-X");
+        }
+
+        return arguments;
     }
 
     /// <summary>Rejects malformed and repeated names of <see cref="AdditionalParameters"/>.</summary>

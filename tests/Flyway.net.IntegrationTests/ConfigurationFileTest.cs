@@ -41,12 +41,14 @@ public sealed class ConfigurationFileTest : IDisposable
             Settings = new FlywaySettings
             {
                 Environment = "probe",
+                DefaultSchema = "app",
                 Table = "history",
                 CreateSchemas = true,
                 Locations = [$"filesystem:{root}"],
                 FailOnMissingLocations = true,
                 JarDirs = [$"{root}/jars"],
                 SkipDefaultResolvers = false,
+                CallbackLocations = [$"filesystem:{root}"],
                 SkipDefaultCallbacks = false,
                 SqlMigrationPrefix = "V",
                 RepeatableSqlMigrationPrefix = "R",
@@ -84,8 +86,8 @@ public sealed class ConfigurationFileTest : IDisposable
             Driver = "org.postgresql.Driver",
             Schemas = ["app"],
             ConnectRetries = 1,
+            ConnectRetriesInterval = 2,
             InitSql = "SET statement_timeout = '123s'",
-            JarDirs = [$"{root}/jars"],
             JdbcProperties = new Dictionary<string, string> { ["ApplicationName"] = "from toml" },
         };
         configuration.Save(Path.Combine(_folder.FullName, "generated.toml"));
@@ -108,6 +110,8 @@ public sealed class ConfigurationFileTest : IDisposable
 
         // Assert
         Assert.Equal(2, migrate.MigrationsExecuted);
+        // A key that Flyway does not know in an environment is only warned about.
+        Assert.DoesNotContain(migrate.Log, entry => entry.Message.Contains("Unknown parameters"));
         // Flyway ignores unknown keys of an environment without a word, so look at their effect.
         Assert.Equal(
             "from toml|123s|app",
@@ -154,6 +158,8 @@ public sealed class ConfigurationFileTest : IDisposable
         var path = Path.Combine(_folder.FullName, "generated.toml");
         var configuration = FlywayConfiguration.Load(path);
         configuration.Environments["second"] = configuration.Environments["probe"] with { Schemas = ["elsewhere"] };
+        // It would take precedence over the schemas of the environment.
+        configuration.Settings = configuration.Settings with { DefaultSchema = null };
         configuration.Save(path);
 
         // Act

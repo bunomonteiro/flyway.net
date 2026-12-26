@@ -26,11 +26,11 @@ public sealed record FlywayEnvironment
     /// <summary>How many times to retry connecting.</summary>
     public int? ConnectRetries { get; init; }
 
+    /// <summary>The longest wait between those retries, in seconds.</summary>
+    public int? ConnectRetriesInterval { get; init; }
+
     /// <summary>SQL run on each new connection.</summary>
     public string? InitSql { get; init; }
-
-    /// <summary>Folders with JDBC drivers and Java migrations.</summary>
-    public IReadOnlyList<string>? JarDirs { get; init; }
 
     /// <summary>Properties of the JDBC driver.</summary>
     public IReadOnlyDictionary<string, string>? JdbcProperties { get; init; }

@@ -328,11 +328,13 @@ public sealed class ClientTest : IDisposable
             ConnectRetries = 1,
             InitSql = "SELECT 1",
             Schemas = ["public"],
+            DefaultSchema = "public",
             Table = "history",
             CreateSchemas = true,
             FailOnMissingLocations = true,
             JarDirs = [$"{_folder.PathSeenBy(docker)}/jars"],
             SkipDefaultResolvers = false,
+            CallbackLocations = [$"filesystem:{_folder.PathSeenBy(docker)}"],
             SkipDefaultCallbacks = false,
             SqlMigrationPrefix = "V",
             RepeatableSqlMigrationPrefix = "R",
@@ -375,6 +377,62 @@ public sealed class ClientTest : IDisposable
         Assert.Equal("flyway.net", await _postgres.QueryAsync(database, "SELECT name FROM seen", Token));
         Assert.Equal("someone", await _postgres.QueryAsync(
             database, "SELECT DISTINCT installed_by FROM history WHERE version = '1'", Token));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DefaultSchemaHoldsTheHistory(bool docker)
+    {
+        // Arrange
+        var (client, settings, database) = await ArrangeAsync(docker);
+
+        // Act
+        await client.MigrateAsync(settings with { DefaultSchema = "app" }, Token);
+
+        // Assert
+        Assert.Equal("app.flyway_schema_history|app.person", await _postgres.QueryAsync(
+            database, "SELECT to_regclass('app.flyway_schema_history'), to_regclass('app.person')", Token));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CallbackLocationsAreRead(bool docker)
+    {
+        // Arrange
+        var (client, settings, database) = await ArrangeAsync(docker);
+        Directory.CreateDirectory(Path.Combine(_folder.FullName, "hooks"));
+        _folder.AddFile(Path.Combine("hooks", "afterMigrate.sql"), "CREATE TABLE hooked (i integer);");
+        // Outside the locations of the migrations, which are scanned for callbacks too.
+        _folder.AddFile(Path.Combine("hooks", "beforeMigrate.sql"), "SELECT 1;");
+        Directory.CreateDirectory(Path.Combine(_folder.FullName, "scripts"));
+        _folder.AddFile(Path.Combine("scripts", "V1__one.sql"), "SELECT 1;");
+        var root = _folder.PathSeenBy(docker);
+
+        // Act
+        await client.MigrateAsync(
+            settings with { Locations = [$"filesystem:{root}/scripts"], CallbackLocations = [$"filesystem:{root}/hooks"] },
+            Token);
+
+        // Assert
+        Assert.Equal("hooked", await _postgres.QueryAsync(database, "SELECT to_regclass('hooked')", Token));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DebugAddsToTheLogWithoutThePassword(bool docker)
+    {
+        // Arrange
+        var (client, settings, database) = await ArrangeAsync(docker);
+
+        // Act
+        var result = await client.MigrateAsync(settings with { Debug = true }, Token);
+
+        // Assert
+        Assert.Contains(result.Log, entry => entry.Level == "DEBUG");
+        Assert.DoesNotContain(result.Log, entry => entry.Message.Contains(database.Password));
     }
 
     /// <summary>These two need classes of the user, so a failure has to be about the class, not about the name.</summary>

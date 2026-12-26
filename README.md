@@ -55,8 +55,23 @@ await flyway.CleanAsync(settings with { CleanDisabled = false });
 ```
 
 Also available: `RepairAsync`, `BaselineAsync`, `TestConnectionAsync`, `VersionAsync` and `ListEnginesAsync`.
-What is left null in `FlywaySettings` is not sent, so Flyway's configuration files apply. Parameters without
-a property go in `AdditionalParameters`.
+What is left null in `FlywaySettings` is not sent, so Flyway's configuration files apply.
+
+Not every parameter of Flyway has a property. The others, including those of a database, go in
+`AdditionalParameters`, by the name Flyway gives them:
+
+```c#
+var settings = new FlywaySettings
+{
+    AdditionalParameters = new Dictionary<string, string>
+    {
+        ["tablespace"] = "fast",
+        ["postgresql.transactional.lock"] = "false",
+    },
+};
+```
+
+See the [Flyway reference] for the names. Flyway rejects one it does not know.
 
 ### Configuration file
 `FlywayConfiguration` reads and writes `flyway.toml`. How to connect goes in an environment, the rest in
@@ -84,7 +99,7 @@ await flyway.MigrateAsync(new FlywaySettings { ConfigFiles = ["flyway.toml"] });
 - Relative paths are resolved against Flyway's working directory, not the file's folder. With Docker, paths are
   those of the container, such as `/flyway/sql`.
 - Flyway also reads the `conf/flyway.toml` of its installation, if there is one.
-- Flyway ignores an unknown key of an environment without any warning.
+- Flyway ignores an unknown key of an environment, with no more than a warning in the `Log`.
 
 ### Log
 Every result has a `Log` with what Flyway reported while running, including what migrations and callbacks
@@ -101,6 +116,8 @@ foreach (var entry in migrate.Log)
 
 The log arrives when the command ends, not while it runs. It can hold data that your scripts `select`, so
 mind where you write it. To run without the SQL callbacks, set `SkipDefaultCallbacks`.
+
+Set `Debug = true` to have Flyway's debug messages in the log too, as entries of level `DEBUG`.
 
 ### Errors
 A command that fails throws `FlywayException`, with `ErrorCode`, `SqlState`, `ExitCode` and, for a failed
@@ -201,7 +218,7 @@ catch (FlywayException exception)
 | `CleanOnValidationError` | Removed by Flyway: call `ValidateAsync`, then `CleanAsync` |
 | `BaselineVersion` as a number | A string, such as `"1.2"` |
 | `Resolvers`, `JarDirs`, `SqlMigrationSuffixes` as strings | Lists |
-| `DefaultSchema`, `TableSpace` | `AdditionalParameters`, as `defaultSchema` and `tablespace` |
+| `TableSpace` | `AdditionalParameters`, as `tablespace` |
 | `Color`, `OutputQueryResults` | Not needed: results are objects |
 | `Undo`, `DryRunOutput`, `ErrorOverrides`, `Stream`, `Batch`, `OracleSqlplus`, `UndoSqlMigrationPrefix`, `LicenseKey` | Paid editions, not supported by this library |
 
@@ -243,6 +260,7 @@ The **flyway.net** source code is issued under [MIT license][MIT], a permissive 
 **Free Software, oh yeah!**
 
    [flyway]: <https://github.com/flyway/flyway>
+   [Flyway reference]: <https://documentation.red-gate.com/fd/reference-277578363.html>
    [flyway downloads]: <https://github.com/flyway/flyway/releases/tag/flyway-13.15.0>
    [b'uno]: <http://brunomonteiro.dev>
    [MIT]: <http://opensource.org/licenses/MIT>

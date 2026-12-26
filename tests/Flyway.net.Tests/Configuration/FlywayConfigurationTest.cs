@@ -9,7 +9,7 @@ public class FlywayConfigurationTest
     private static readonly string[] NotInTheFile =
     [
         "Url", "User", "Password", "Driver", "Schemas", "ConnectRetries", "InitSql", "JdbcProperties",
-        "ConfigFiles", "ConfigFileEncoding", "OutputFile",
+        "ConfigFiles", "ConfigFileEncoding", "OutputFile", "Debug",
     ];
 
     private static object Sample(Type type)

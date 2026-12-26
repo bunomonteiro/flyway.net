@@ -126,6 +126,7 @@ public sealed class FlywayConfiguration
             (nameof(settings.ConfigFiles), settings.ConfigFiles),
             (nameof(settings.ConfigFileEncoding), settings.ConfigFileEncoding),
             (nameof(settings.OutputFile), settings.OutputFile),
+            (nameof(settings.Debug), settings.Debug),
         }
         .Where(property => property.Value is not null)
         .Select(property => property.Name)
@@ -135,13 +136,14 @@ public sealed class FlywayConfiguration
         {
             throw new ArgumentException(
                 $"Not allowed in [flyway]: {string.Join(", ", misplaced)}. " +
-                $"How to connect goes in {nameof(Environments)}; configuration and output files are chosen when running a command.");
+                $"How to connect goes in {nameof(Environments)}; configuration files, output and debug are chosen when running a command.");
         }
     }
 
     private static FlywaySettings ReadSettings(TomlSection section) => new()
     {
         Environment = section.String("environment"),
+        DefaultSchema = section.String("defaultSchema"),
         Table = section.String("table"),
         CreateSchemas = section.Flag("createSchemas"),
         Locations = section.List("locations"),
@@ -150,6 +152,7 @@ public sealed class FlywayConfiguration
         Resolvers = section.List("resolvers"),
         SkipDefaultResolvers = section.Flag("skipDefaultResolvers"),
         Callbacks = section.List("callbacks"),
+        CallbackLocations = section.List("callbackLocations"),
         SkipDefaultCallbacks = section.Flag("skipDefaultCallbacks"),
         SqlMigrationPrefix = section.String("sqlMigrationPrefix"),
         RepeatableSqlMigrationPrefix = section.String("repeatableSqlMigrationPrefix"),
@@ -182,6 +185,7 @@ public sealed class FlywayConfiguration
     private static void WriteSettings(TomlSection section, FlywaySettings settings)
     {
         section.Set("environment", settings.Environment);
+        section.Set("defaultSchema", settings.DefaultSchema);
         section.Set("table", settings.Table);
         section.Set("createSchemas", settings.CreateSchemas);
         section.Set("locations", settings.Locations);
@@ -190,6 +194,7 @@ public sealed class FlywayConfiguration
         section.Set("resolvers", settings.Resolvers);
         section.Set("skipDefaultResolvers", settings.SkipDefaultResolvers);
         section.Set("callbacks", settings.Callbacks);
+        section.Set("callbackLocations", settings.CallbackLocations);
         section.Set("skipDefaultCallbacks", settings.SkipDefaultCallbacks);
         section.Set("sqlMigrationPrefix", settings.SqlMigrationPrefix);
         section.Set("repeatableSqlMigrationPrefix", settings.RepeatableSqlMigrationPrefix);
@@ -260,8 +265,8 @@ public sealed class FlywayConfiguration
         Driver = section.String("driver"),
         Schemas = section.List("schemas"),
         ConnectRetries = section.Number("connectRetries"),
+        ConnectRetriesInterval = section.Number("connectRetriesInterval"),
         InitSql = section.String("initSql"),
-        JarDirs = section.List("jarDirs"),
         JdbcProperties = section.Map("jdbcProperties"),
     };
 
@@ -273,8 +278,8 @@ public sealed class FlywayConfiguration
         section.Set("driver", environment.Driver);
         section.Set("schemas", environment.Schemas);
         section.Set("connectRetries", environment.ConnectRetries);
+        section.Set("connectRetriesInterval", environment.ConnectRetriesInterval);
         section.Set("initSql", environment.InitSql);
-        section.Set("jarDirs", environment.JarDirs);
         section.Set("jdbcProperties", environment.JdbcProperties);
     }
 }
