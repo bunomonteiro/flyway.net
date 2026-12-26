@@ -11,10 +11,11 @@ public sealed class FlywayInstallation
     internal const string MainClass = "org.flywaydb.commandline.Main";
 
     // The union of what the scripts of the distributions list: the Linux one has lib/mcp and lib/agents,
-    // without which Flyway does not even start there. A folder that does not exist is ignored by Java.
+    // without which Flyway does not even start there. The one inside Flyway Desktop needs lib/opentelemetry.
+    // A folder that does not exist is ignored by Java.
     internal static readonly string[] ClassPathFolders =
     {
-        "lib", "lib/plugins", "lib/aad", "lib/mcp", "lib/agents", "lib/oracle_wallet", "lib/flyway", "lib/netty",
+        "lib", "lib/plugins", "lib/aad", "lib/mcp", "lib/agents", "lib/oracle_wallet", "lib/flyway", "lib/netty", "lib/opentelemetry",
         "drivers", "drivers/aws", "drivers/cassandra", "drivers/couchbase", "drivers/mongo",
     };
 

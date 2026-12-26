@@ -199,4 +199,12 @@ public class FlywayOutputParserTest
         Assert.DoesNotContain("cret", exception.Error!.Message);
         Assert.DoesNotContain("cret", exception.StandardOutput);
     }
+
+    [Fact]
+    public void ReleaseCandidateVersionIsKeptAsText()
+    {
+        var execution = new FlywayExecutionResult(0, """{ "version": "11.18.0-rc1131", "command": "version" }""", "");
+
+        Assert.Equal("11.18.0-rc1131", FlywayOutputParser.Parse<VersionResult>(execution).FlywayVersion);
+    }
 }
