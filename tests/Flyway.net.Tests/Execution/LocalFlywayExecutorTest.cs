@@ -52,15 +52,4 @@ public sealed class LocalFlywayExecutorTest : IDisposable
         Assert.DoesNotContain(value, exception.Message);
         Assert.Null(runner.Request);
     }
-
-    private sealed class RecordingProcessRunner : IProcessRunner
-    {
-        public ProcessRequest? Request { get; private set; }
-
-        public Task<FlywayExecutionResult> RunAsync(ProcessRequest request, CancellationToken cancellationToken = default)
-        {
-            Request = request;
-            return Task.FromResult(new FlywayExecutionResult(0, string.Empty, string.Empty));
-        }
-    }
 }

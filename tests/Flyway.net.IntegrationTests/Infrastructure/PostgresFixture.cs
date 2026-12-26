@@ -1,3 +1,5 @@
+using DotNet.Testcontainers.Builders;
+using DotNet.Testcontainers.Networks;
 using Testcontainers.PostgreSql;
 
 namespace Flyway.net.IntegrationTests.Infrastructure;
@@ -8,14 +10,28 @@ public sealed class PostgresFixture : IAsyncLifetime
     private const string Username = "flyway";
     private const string Password = "flyway-test-password";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
+    private const string NetworkAlias = "postgres";
+
+    private readonly INetwork _network = new NetworkBuilder().Build();
+    private readonly PostgreSqlContainer _container;
+
+    public PostgresFixture() => _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithUsername(Username)
         .WithPassword(Password)
+        .WithNetwork(_network)
+        .WithNetworkAliases(NetworkAlias)
         .Build();
+
+    /// <summary>Network where other containers reach the database through <see cref="TestDatabase.NetworkJdbcUrl"/>.</summary>
+    public string NetworkName => _network.Name;
 
     public async ValueTask InitializeAsync() => await _container.StartAsync();
 
-    public ValueTask DisposeAsync() => _container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _container.DisposeAsync();
+        await _network.DisposeAsync();
+    }
 
     public async Task<TestDatabase> CreateDatabaseAsync(CancellationToken cancellationToken)
     {
@@ -28,7 +44,8 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
 
         var url = $"jdbc:postgresql://{_container.Hostname}:{_container.GetMappedPublicPort(PostgreSqlBuilder.PostgreSqlPort)}/{name}";
-        return new TestDatabase(name, url, Username, Password);
+        var networkUrl = $"jdbc:postgresql://{NetworkAlias}:{PostgreSqlBuilder.PostgreSqlPort}/{name}";
+        return new TestDatabase(name, url, networkUrl, Username, Password);
     }
 
     /// <summary>Runs SQL with psql inside the container and returns its unaligned, tuples only output.</summary>
@@ -45,14 +62,15 @@ public sealed class PostgresFixture : IAsyncLifetime
 }
 
 // Not a record: on net48 the init accessor polyfill is ambiguous in this project.
-public sealed class TestDatabase(string name, string jdbcUrl, string user, string password)
+public sealed class TestDatabase(string name, string jdbcUrl, string networkJdbcUrl, string user, string password)
 {
     public string Name { get; } = name;
     public string JdbcUrl { get; } = jdbcUrl;
+    public string NetworkJdbcUrl { get; } = networkJdbcUrl;
     public string User { get; } = user;
     public string Password { get; } = password;
 
-    public TestDatabase WithCredentials(string newUser, string newPassword) => new(Name, JdbcUrl, newUser, newPassword);
+    public TestDatabase WithCredentials(string newUser, string newPassword) => new(Name, JdbcUrl, NetworkJdbcUrl, newUser, newPassword);
 }
 
 [CollectionDefinition(Name)]

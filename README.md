@@ -79,6 +79,26 @@ var repairOutput = flyway.Repair(anotherConfig);
 var validateOutput = flyway.Validate(anotherConfig);
 ```
 
+## Inside a container (2.0, in development)
+When your .NET application already runs in a container, it does not need Docker to run Flyway: copy
+Flyway **and Java** from the official image and use the local executor. The image has no `jre` folder
+inside `/flyway`, so `JAVA_HOME` tells where Java is.
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/runtime:10.0-alpine
+COPY --from=redgate/flyway:13.15.0-alpine /flyway /opt/flyway
+COPY --from=redgate/flyway:13.15.0-alpine /opt/java/openjdk /opt/java/openjdk
+ENV JAVA_HOME=/opt/java/openjdk
+COPY app /app
+ENTRYPOINT ["dotnet", "/app/app.dll"]
+```
+
+```c#
+var executor = new LocalFlywayExecutor(new FlywayInstallation("/opt/flyway"));
+```
+
+Use an Alpine application image with the Alpine Flyway image: the Java it holds is built for Alpine.
+
 ## Todo
 
 v. x
