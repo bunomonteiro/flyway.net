@@ -30,9 +30,30 @@ public sealed class PostgresFixture : IAsyncLifetime
         var url = $"jdbc:postgresql://{_container.Hostname}:{_container.GetMappedPublicPort(PostgreSqlBuilder.PostgreSqlPort)}/{name}";
         return new TestDatabase(name, url, Username, Password);
     }
+
+    /// <summary>Runs SQL with psql inside the container and returns its unaligned, tuples only output.</summary>
+    public async Task<string> QueryAsync(TestDatabase database, string sql, CancellationToken cancellationToken)
+    {
+        var result = await _container.ExecAsync(
+            ["psql", "-U", Username, "-d", database.Name, "-At", "-v", "ON_ERROR_STOP=1", "-c", sql],
+            cancellationToken);
+
+        return result.ExitCode == 0
+            ? result.Stdout.Trim()
+            : throw new InvalidOperationException($"Query failed: {result.Stderr}");
+    }
 }
 
-public sealed record TestDatabase(string Name, string JdbcUrl, string User, string Password);
+// Not a record: on net48 the init accessor polyfill is ambiguous in this project.
+public sealed class TestDatabase(string name, string jdbcUrl, string user, string password)
+{
+    public string Name { get; } = name;
+    public string JdbcUrl { get; } = jdbcUrl;
+    public string User { get; } = user;
+    public string Password { get; } = password;
+
+    public TestDatabase WithCredentials(string newUser, string newPassword) => new(Name, JdbcUrl, newUser, newPassword);
+}
 
 [CollectionDefinition(Name)]
 public sealed class PostgresCollection : ICollectionFixture<PostgresFixture>
